@@ -6,7 +6,7 @@
 
 Turn a topic into a Hindi or Hinglish educational video—with reviewed scripts, generated narration, and meaningful motion graphics.
 
-[See the studio](#see-the-studio) · [Run locally](#run-locally) · [How it works](#how-it-works) · [Project roadmap](docs/PROJECT-STATUS.md)
+[See the studio](#see-the-studio) · [Run locally](#run-locally) · [How it works](#how-it-works) · [Completion roadmap](docs/COMPLETION-ROADMAP.md)
 
 **Hindi + Hinglish** · **Private workspaces** · **Narration-driven motion**
 
@@ -14,7 +14,9 @@ Turn a topic into a Hindi or Hinglish educational video—with reviewed scripts,
 
 ![Newbert project library with its dark interface, violet accents, and private project cards](docs/ui/f5-f6/library-desktop.png)
 
-> **Current focus: complete and review the real topic-to-video workflow.** F1–F12, the project/video homepage and highlighted dark/light captions are implemented for local review. Private Supabase storage is connected; hosted database/API/worker deployment is still ahead. Live Instagram setup and publishing are deferred. Follow the [project tracker and remaining checklist](docs/PROJECT-STATUS.md) or read the [simple workflow and hosting guide](docs/SIMPLE-WORKFLOW-AND-HOSTING.md).
+> **In development — social publishing is unfinished.** The studio and the F13 Instagram connection lifecycle are implemented, with simulated Meta tests. The repository records a hosted API/worker and private storage deployment on 3 November 2026; a complete hosted signup-to-video acceptance run remains open. No successful live Instagram connection, Instagram publishing, or Facebook automation is claimed. Follow the [completion roadmap](docs/COMPLETION-ROADMAP.md) and [detailed tracker](docs/PROJECT-STATUS.md).
+
+Built by [Anant Kumar Patel](https://github.com/Anant23452) using an AI-first development workflow. This project demonstrates integration of existing language/speech models with application code, private data, queues and video rendering. [Newbert](https://www.newbert.in/) is the main student-focused startup I am building; its code is in [Newbert2.0](https://github.com/Anant23452/Newbert2.0).
 
 ## How it works
 
@@ -63,8 +65,9 @@ These are screenshots from the local application’s browser checks. Test accoun
 | Processing | Durable PostgreSQL jobs, leases, fencing, cancellation, reservations, request caps, and safe narration reuse |
 | Media | Private storage, integrity checks, session-bound access links, and authenticated ranged playback |
 | Saved videos | Exact-version history, MP4/VTT downloads, playback-link refresh, and conflict-aware draft restoration |
+| Instagram connection | OAuth state/session checks, encrypted token storage, refresh and disconnect; tested against simulated Meta responses |
 
-**Next:** personal provider connections, then Instagram authorization and publishing. See the [complete delivery backlog](docs/PROJECT-STATUS.md).
+**Next:** verify the hosted video workflow, connect one real professional Instagram account, implement manual publishing, add Facebook Page publishing, then introduce durable scheduling. Each step has acceptance criteria in the [completion roadmap](docs/COMPLETION-ROADMAP.md). Personal provider-key connections remain a separate later feature.
 
 ## Run locally
 
@@ -75,10 +78,12 @@ These are screenshots from the local application’s browser checks. Test accoun
 - FFmpeg is supplied by `ffmpeg-static`. Hindi rendering on Windows requires `C:/Windows/Fonts/Nirmala.ttc`.
 - Other environments need compatible PostgreSQL tooling and an installed Devanagari font; see the [database guide](packages/database/README.md) and [rendering requirements](docs/milestones/F9-F10-NARRATION-RENDERING.md).
 
+The database integration harness uses `embedded-postgres`. Its bundled Linux binary can require system libraries that are absent on newer distributions; the studio CI runs these suites on Windows. Type checks and provider/storage unit checks can run without a database. See [verification scope](docs/TESTING.md).
+
 ### 1. Install and start PostgreSQL
 
 ```powershell
-npm install
+npm ci
 npm run db:local
 ```
 
@@ -163,11 +168,11 @@ npm run test:f9:browser
 
 The speech/render test suite uses disposable local databases, mocked speech, and the real encoder. The isolated browser suite also uses deterministic provider responses. The latest [F9/F10 review](docs/db/f9-f10-validation-results.json) records **52 automated cases and 10 browser checks** across narration/rendering and related regressions.
 
-Additional suites: `test:f2`, `test:f3`, `test:f4`, `test:f5`, `test:f6`, and `test:f7`. `npm test` covers the earlier feasibility prototype. The opt-in `tests/f9/live-smoke.ts` consumes speech credits and is excluded from routine test commands.
+Additional suites: `test:f2`, `test:f3`, `test:f4`, `test:f5`, `test:f6`, `test:f7`, `test:f11`, `test:f12`, and `test:f13`. [Studio CI](.github/workflows/studio-ci.yml) checks the TypeScript packages, builds the API/web app, and runs database, identity, project and mocked Instagram regressions. [Test scope and platform requirements](docs/TESTING.md). `npm test` covers the earlier feasibility prototype. The opt-in `tests/f9/live-smoke.ts` consumes speech credits and is excluded from routine test commands.
 
 ## Current boundaries
 
-- This is a local pilot, with no public deployment or Instagram posting.
+- The repository contains hosted-pilot deployment records; current public end-to-end acceptance remains unverified. Instagram and Facebook publishing are not implemented.
 - Rendering currently caps narration at 120 seconds and spoken text at 1,600 characters. Daily workspace/global limits also apply.
 - The initial research adapter retrieves bounded English/Hindi Wikipedia introductions; it is not an expert fact-checker.
 - Caption-only edits support limited punctuation/capitalization corrections. Numeric or wording changes need the narration/evidence approval flow; personal provider connections remain a later milestone.
@@ -175,6 +180,8 @@ Additional suites: `test:f2`, `test:f3`, `test:f4`, `test:f5`, `test:f6`, and `t
 
 ## Project documents
 
+- [Instagram/Facebook completion roadmap](docs/COMPLETION-ROADMAP.md)
+- [Verification scope and CI](docs/TESTING.md)
 - [Status and feature backlog](docs/PROJECT-STATUS.md)
 - [Product requirements](docs/PRD-V1.md)
 - [Stack decision](docs/decisions/ADR-001-IMPLEMENTATION-STACK.md)

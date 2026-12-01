@@ -1,0 +1,53 @@
+name: Studio checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  studio:
+    # The existing embedded-postgres test harness has been developed on Windows.
+    # Its bundled Linux binary requires libicu.so.60 on some distributions.
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      GEMINI_API_KEY: ""
+      ELEVENLABS_API_KEY: ""
+      INSTAGRAM_APP_SECRET: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit
+      - name: Check API and web types
+        run: |
+          npm run check:f3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run check:web
+      - name: Build API
+        run: npm run build:api
+      - name: Build web application
+        run: npm run build:web
+      - name: Configuration, mail, storage and deployment checks
+        run: node --import tsx --test tests/f3/config.test.ts tests/f3/brevo.test.ts tests/storage/supabase.test.ts tests/deployment/host-runtime.test.ts tests/deployment/hosted-database.test.mjs tests/deployment/vercel.test.mjs
+      - name: Database grants and isolation
+        run: npm run test:f2
+      - name: Identity and recovery
+        run: npm run test:f3
+      - name: Workspace project behavior
+        run: npm run test:f5
+      - name: Instagram connection lifecycle with simulated provider
+        run: npm run test:f13

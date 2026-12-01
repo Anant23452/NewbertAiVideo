@@ -1,6 +1,8 @@
 # Newbert AI Video — project status and delivery backlog
 
-Updated: 3 November 2026. Current focus: **hosted backend live; Vercel connection and video acceptance next; Instagram deferred**. Product stage: feature-by-feature development. Vercel frontend build deployed successfully; full production service is not yet verified.
+Reviewed: 1 December 2026. Current focus: **finish hosted video acceptance, then live Instagram connection and social publishing**. Product stage: active development. The 3 November deployment records below document hosted services; their current availability was not revalidated in this documentation review. A complete production browser workflow remains unverified.
+
+The [completion roadmap](COMPLETION-ROADMAP.md) now covers the requested Instagram and Facebook Page automation, with separate acceptance gates for connection, manual publishing and scheduling. F13 has simulated-provider evidence; F14 publishing/scheduling and Facebook support are unfinished.
 
 ## Start here — current work and completion order
 
@@ -27,9 +29,9 @@ Follow this order; do not start Instagram publishing ahead of the video workflow
 | 1 — next | Review the saved Gemini result, choose **Use generated storyboard**, inspect the explanation/evidence, select the voice, save and approve the revision | User-reviewed narration and an approved exact storyboard version |
 | 2 | Generate a real ElevenLabs narration and a validated video from that revision, within the available allowance | Saved audio/alignment and playable private MP4; record actual duration, usage and any pause/error |
 | 3 | Review the result on Home and in project history, including reload, subtitles, downloads, dark/light contrast and highlighted-word timing | User accepts the real video and can find/play it after signing in again; fix issues before cloud work |
-| 4 | Choose the pilot storage/hosting plan and implement a private object-storage adapter, hosted PostgreSQL, reachable API and separate CPU rendering worker | Agreed budget/limits; private playback, migration and restart/persistence checks pass on the selected hosts |
+| 4 | Verify the recorded Render/Supabase pilot, finish frontend configuration and close retention/restore/operations gaps | Hosted login, private playback and restart/persistence checks pass with the current configuration |
 | 5 | Deploy the frontend with the hosted services and complete generation-pilot release checks below | A fresh account can complete the workflow without depending on this laptop; monitoring, cleanup and restore checks pass |
-| 6 — deferred | Complete live Meta configuration and single-account authorization (F13), then build scheduling/publishing/reconciliation (F14) | Real connection acceptance first; explicit posting authorization and duplicate-safe delivery tests before release |
+| 6 — after video acceptance | Complete live Instagram authorization (F13), manual publishing, Facebook Page support, then scheduling/reconciliation (F14) | Follow the [completion roadmap](COMPLETION-ROADMAP.md); record real-account acceptance separately from mock tests |
 
 ### Open checklist for the next sessions
 
@@ -39,7 +41,8 @@ Follow this order; do not start Instagram publishing ahead of the video workflow
 - [ ] Evaluate at least 20 Hindi/Hinglish educational topics and assess explanation, pronunciation, timing and visual quality.
 - [ ] Select storage and compute using measured render time, file size, retention and monthly budget; free storage does not supply free rendering compute.
 - [x] Connect private Supabase media storage and verify live upload/authenticated full and ranged playback.
-- [ ] Complete cloud retention/cleanup, any legacy-media migration, hosted database/API/worker, secrets, fonts and frontend configuration.
+- [x] Record hosted database/API/worker migration and private-media transfer (3 November evidence above).
+- [ ] Verify the current deployment; finish Vercel/backend configuration, cloud retention/cleanup, restore testing and operational checks.
 - [ ] Complete the security, accessibility, cleanup, backup/restore and operational gates in section 6 before a public pilot.
 - [ ] Resume live Instagram setup and F14 only after the generation workflow is accepted.
 
