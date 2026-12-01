@@ -78,7 +78,7 @@ These are screenshots from the local application’s browser checks. Test accoun
 - FFmpeg is supplied by `ffmpeg-static`. Hindi rendering on Windows requires `C:/Windows/Fonts/Nirmala.ttc`.
 - Other environments need compatible PostgreSQL tooling and an installed Devanagari font; see the [database guide](packages/database/README.md) and [rendering requirements](docs/milestones/F9-F10-NARRATION-RENDERING.md).
 
-The database integration harness uses `embedded-postgres`. Its bundled Linux binary can require system libraries that are absent on newer distributions; the studio CI runs these suites on Windows. Type checks and provider/storage unit checks can run without a database. See [verification scope](docs/TESTING.md).
+The database integration harness uses `embedded-postgres` with loopback TCP. On Linux, its installation hook must restore the bundled native-library links; if you install with `--ignore-scripts`, rebuild the platform package as described in [verification scope](docs/TESTING.md). Studio CI uses Ubuntu 24.04. Type checks and provider/storage unit checks can run without a database.
 
 ### 1. Install and start PostgreSQL
 

@@ -30,7 +30,9 @@ npm run test:f13
 
 The existing harness creates disposable local PostgreSQL clusters, random database credentials and fabricated users. It exercises actual migrations, database roles and application routes. F13 injects a simulated Instagram provider; a pass does not establish a live Meta connection or publishing permission.
 
-The workflow uses Windows and Node 24 to match the existing embedded database path. On Linux, the installed `@embedded-postgres/linux-x64` binary may fail before any assertion because a native library such as `libicuuc.so.60` is unavailable. That is a test-environment failure, not a passing integration test. Do not point the test harness at production to work around it. A portable database harness is future work.
+The workflow uses Ubuntu 24.04 and Node 24. The Linux PostgreSQL package includes its native libraries, but its installation hook must restore their symbolic links. After `npm ci --ignore-scripts`, run `npm rebuild @embedded-postgres/linux-x64 --no-audit` on Linux x64 before the integration suites. Without those links, startup can report a missing `libicuuc.so.60`.
+
+All test connections use authenticated loopback TCP. The local launcher disables unused Unix sockets, which also lets it work in environments that permit loopback TCP but restrict filesystem sockets. It does not expose the server on public interfaces. Do not point this harness at a production database.
 
 Some restricted environments also prevent the `tsx` CLI from creating its local IPC pipe. The equivalent `node --import tsx --test ...` entry point avoids the CLI launcher, but still needs the database binary and its normal platform permissions for integration suites.
 
@@ -38,7 +40,7 @@ Some restricted environments also prevent the `tsx` CLI from creating its local 
 
 `test:f9`, `test:f11` and related browser scripts cover additional narration, rendering and output-history behavior. Rendering requires the real FFmpeg binary and a compatible Devanagari font. The current browser harnesses have platform-specific browser paths. These are separate from the new routine CI job; see the milestone documents for their recorded evidence and limits.
 
-`npm ci --ignore-scripts`, as used by the new job, deliberately does not download the FFmpeg executable. This is sufficient for the selected non-rendering suites, not for a full video-render test.
+`npm ci --ignore-scripts`, followed by the explicit PostgreSQL platform rebuild in CI, deliberately does not download the FFmpeg executable. This is sufficient for the selected non-rendering suites, not for a full video-render test.
 
 ## Live acceptance
 

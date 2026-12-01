@@ -34,7 +34,7 @@ export async function startCluster({ directory = localDirectory, port = 54329 } 
   }
   config.port=port;
   const cluster = new EmbeddedPostgres({ databaseDir:join(directory,'data'),user:'newbert_owner',password:config.ownerPassword,port,authMethod:'scram-sha-256',persistent:true,createPostgresUser:false,
-    initdbFlags:['--encoding=UTF8','--locale=C'],postgresFlags:['-h','127.0.0.1'],onLog(){},onError(){} });
+    initdbFlags:['--encoding=UTF8','--locale=C'],postgresFlags:['-h','127.0.0.1','-c','unix_socket_directories='],onLog(){},onError(){} });
   try { await access(join(directory,'data','PG_VERSION')); }
   catch(error) { if(error.code!=='ENOENT')throw error;await cluster.initialise(); }
   await cluster.start();

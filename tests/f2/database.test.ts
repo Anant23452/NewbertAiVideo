@@ -92,7 +92,13 @@ test('immutable versions and same-workspace foreign keys hold on the real server
 test('failed migration rolls back partial DDL and leaves applied history unchanged',async()=>{
   const dir=resolve('test-results/f2-bad-migrations',randomUUID());await mkdir(dir,{recursive:true});
   for(const name of await readdir(migrationDirectory))await writeFile(join(dir,name),await readFile(join(migrationDirectory,name)));
-  await writeFile(join(dir,'1793318400999_failure.sql'),'-- Up Migration\nCREATE TABLE public.f2_partial_probe(id int);\nSELECT * FROM public.f2_deliberately_missing_relation;\n');
+  // Keep the deliberately failing migration after the current schema history.
+  // A fixed timestamp becomes stale when a real migration is added later.
+  const latestVersion = Math.max(...(await readdir(migrationDirectory))
+    .filter((name: string) => name.endsWith('.sql'))
+    .map((name: string) => Number(name.split('_')[0])));
+  assert.ok(Number.isSafeInteger(latestVersion));
+  await writeFile(join(dir,`${latestVersion + 1}_failure.sql`),'-- Up Migration\nCREATE TABLE public.f2_partial_probe(id int);\nSELECT * FROM public.f2_deliberately_missing_relation;\n');
   await assert.rejects(migrate(owner,dir),/f2_deliberately_missing_relation/);
   assert.equal((await owner.query("SELECT to_regclass('public.f2_partial_probe') AS result")).rows[0].result,null);
   assert.equal((await owner.query('SELECT count(*)::int AS n FROM public.pgmigrations')).rows[0].n,expectedMigrations);
