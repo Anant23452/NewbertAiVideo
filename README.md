@@ -14,7 +14,9 @@ Turn a topic into a Hindi or Hinglish educational video—with reviewed scripts,
 
 ![Newbert project library with its dark interface, violet accents, and private project cards](docs/ui/f5-f6/library-desktop.png)
 
-> **In development — social publishing is unfinished.** The studio and the F13 Instagram connection lifecycle are implemented, with simulated Meta tests. The repository records a hosted API/worker and private storage deployment on 3 November 2026; a complete hosted signup-to-video acceptance run remains open. No successful live Instagram connection, Instagram publishing, or Facebook automation is claimed. Follow the [completion roadmap](docs/COMPLETION-ROADMAP.md) and [detailed tracker](docs/PROJECT-STATUS.md).
+> **Studio review · 25 December 2026** — Start the studio with `npm run dev` after installing dependencies. Open the [studio](http://127.0.0.1:3001/), try the [quick editor](http://127.0.0.1:3001/automation) or read the [complete studio guide](http://127.0.0.1:3001/Newbert-Studio-Guide.html). The printable [guide source](apps/web/public/Newbert-Studio-Guide.html) includes Windows restart instructions, rendering, account setup and deployment.
+
+The campaign editor can import a project script, record a short vertical video, create a consent form and prepare social captions. Approved Instagram delivery requires a configured HTTPS deployment and a connected professional account. Live provider acceptance remains pending. See the [completion roadmap](docs/COMPLETION-ROADMAP.md) and [detailed tracker](docs/PROJECT-STATUS.md).
 
 Built by [Anant Kumar Patel](https://github.com/Anant23452) using an AI-first development workflow. This project demonstrates integration of existing language/speech models with application code, private data, queues and video rendering. [Newbert](https://www.newbert.in/) is the main student-focused startup I am building; its code is in [Newbert2.0](https://github.com/Anant23452/Newbert2.0).
 
@@ -67,7 +69,7 @@ These are screenshots from the local application’s browser checks. Test accoun
 | Saved videos | Exact-version history, MP4/VTT downloads, playback-link refresh, and conflict-aware draft restoration |
 | Instagram connection | OAuth state/session checks, encrypted token storage, refresh and disconnect; tested against simulated Meta responses |
 
-**Next:** verify the hosted video workflow, connect one real professional Instagram account, implement manual publishing, add Facebook Page publishing, then introduce durable scheduling. Each step has acceptance criteria in the [completion roadmap](docs/COMPLETION-ROADMAP.md). Personal provider-key connections remain a separate later feature.
+**Next:** verify the hosted video workflow, connect one real professional Instagram account, validate approved Reel delivery, add Facebook Page publishing, then introduce durable scheduling. Each step has acceptance criteria in the [completion roadmap](docs/COMPLETION-ROADMAP.md). Personal provider-key connections remain a separate later feature.
 
 ## Run locally
 
@@ -172,7 +174,7 @@ Additional suites: `test:f2`, `test:f3`, `test:f4`, `test:f5`, `test:f6`, `test:
 
 ## Current boundaries
 
-- The repository contains hosted-pilot deployment records; current public end-to-end acceptance remains unverified. Instagram and Facebook publishing are not implemented.
+- Public end-to-end acceptance is pending. Instagram delivery was tested with simulated responses. Facebook publishing and recurring scheduling remain future work.
 - Rendering currently caps narration at 120 seconds and spoken text at 1,600 characters. Daily workspace/global limits also apply.
 - The initial research adapter retrieves bounded English/Hindi Wikipedia introductions; it is not an expert fact-checker.
 - Caption-only edits support limited punctuation/capitalization corrections. Numeric or wording changes need the narration/evidence approval flow; personal provider connections remain a later milestone.
@@ -196,7 +198,7 @@ Additional suites: `test:f2`, `test:f3`, `test:f4`, `test:f5`, `test:f6`, `test:
 The original `server.mjs`, `lib/`, and `public/` implementation remains a separate reference. Its local JSON store and development authentication are not the PostgreSQL/Better Auth studio described above.
 
 ```powershell
-npm run dev
+npm run dev:prototype
 # Opens the older prototype on http://127.0.0.1:3000
 npm run check
 npm test

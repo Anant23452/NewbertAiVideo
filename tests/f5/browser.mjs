@@ -1,3 +1,4 @@
+import { randomBytes, randomUUID } from "node:crypto";
 import { chromium } from "playwright";
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -20,8 +21,8 @@ const check = (n) => {
   checks.push(n);
   console.log("PASS " + n);
 };
-const email = "f5-" + Date.now() + "@example.test",
-  password = "F5-browser-local!2026";
+const email = randomUUID() + "@example.test",
+  password = randomBytes(24).toString("base64url");
 const topic = "Why does the spotlight effect make us feel watched?";
 const title = "Psychology — spotlight effect " + Date.now();
 const errors = [];
@@ -32,7 +33,7 @@ async function login(p) {
   await p.getByLabel("Password", { exact: true }).fill(password);
   await p.getByRole("button", { name: "Sign in" }).click();
   await p.waitForURL(base + "/app");
-  await p.getByRole("heading", { name: "A good idea starts here." }).waitFor();
+  await p.getByRole("heading", { name: "Your video studio" }).waitFor();
 }
 async function fit(p, name, widths = [1440, 768, 390, 360]) {
   for (const width of widths) {

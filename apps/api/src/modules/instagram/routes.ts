@@ -9,6 +9,7 @@ import {
 } from "../identity/routes.js";
 import { DomainError, hash, match, tag } from "../projects/core.js";
 import { problem } from "../projects/routes.js";
+import { socialConfig } from "../social/delivery.js";
 import {
   IG_SCOPES,
   instagramConfig,
@@ -155,7 +156,7 @@ export function registerInstagramRoutes(
             missing: cfg.missing,
             requiredScopes: IG_SCOPES,
             professionalAccountRequired: true,
-            publishingAvailable: false,
+              publishingAvailable: socialConfig(identity.config.origin).enabled,
           },
         };
       });

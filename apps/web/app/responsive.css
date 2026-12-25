@@ -1,0 +1,549 @@
+/* Shared workspace */
+.sidebar {
+  overflow-y: auto;
+  background: #fdfcff;
+}
+.sidebar nav a {
+  align-items: center;
+  font-size: 14px;
+  font-weight: 520;
+  color: #514f69;
+}
+.sidebar nav a:hover {
+  background: #f3f1ff;
+}
+.sidebar nav a[aria-current] {
+  background: #ebe6ff;
+  border-color: #e3ddff;
+  color: #5a32d6;
+}
+.sidebar .ico {
+  stroke-width: 1.85;
+}
+.sidebar nav a:hover .ico {
+  transform: rotate(-7deg) scale(1.09);
+}
+.sidebar .brand {
+  font-size: 24px;
+}
+.workspace-badge {
+  font-size: 12px;
+  background: #f7f5ff;
+}
+.workspace-badge small,
+.pilot-label {
+  font-size: 10px;
+}
+.sidebar-bottom {
+  padding-top: 25px;
+}
+.sidebar-bottom p,
+.sidebar-bottom button {
+  font-size: 13px;
+}
+.app-layout {
+  background: linear-gradient(145deg, #eeedff, #f6f6ff 50%, #f2efff);
+}
+.app-top {
+  font-size: 12px;
+  background: #fff8;
+}
+.app-content {
+  animation: appear 0.35s both;
+}
+.panel {
+  border-radius: 18px;
+  box-shadow: 0 5px 15px #39307505;
+}
+.panel input,
+.panel textarea,
+.panel select {
+  background: #fafaff;
+  border-color: #cbc7e0;
+}
+.app-main .page-heading h1 {
+  font-weight: 680;
+  letter-spacing: -0.06em;
+}
+.app-main .eyebrow,
+.app-main .tag,
+.auth-form .tag {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+.app-main .pill {
+  color: #5534b8;
+  background: #f0ebff;
+  border-color: #e3dbff;
+  font-size: 11px;
+}
+.app-main .fine,
+.app-main .message,
+.auth-form .message {
+  font-size: 13px;
+}
+.automation-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 21px 24px;
+  background: linear-gradient(115deg, #d8caff, #f1e0ff 65%, #ffe1cf);
+  border-radius: 16px;
+  gap: 12px;
+  margin-bottom: 16px;
+  transition: box-shadow 0.25s;
+}
+.automation-banner:hover {
+  box-shadow: 0 6px 20px #6842de19;
+}
+.automation-banner strong {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+}
+.automation-banner span {
+  font-size: 14px;
+}
+.studio-steps {
+  background: #fdfbff;
+  color: #544b7d;
+  gap: 15px;
+  justify-content: space-between;
+  padding: 19px 22px;
+}
+.auth-story {
+  background:
+    radial-gradient(ellipse at 90% 90%, #ffcbaa, transparent 56%),
+    linear-gradient(137deg, #dfdcff, #bfacff);
+  position: relative;
+  isolation: isolate;
+}
+.auth-story:after {
+  content: "";
+  position: absolute;
+  bottom: -13%;
+  right: -8%;
+  width: 45%;
+  height: 72%;
+  background: center/cover url("/studio/orbit.webp");
+  border: 5px solid #ffffffb5;
+  border-radius: 36px;
+  transform: rotate(15deg);
+  box-shadow: 0 5px 50px #40238d30;
+  z-index: -1;
+}
+.auth-story .fine {
+  max-width: 50%;
+}
+.auth-story p {
+  font-weight: 550;
+  color: #3f3568;
+}
+.auth-form h2 {
+  font-size: 37px;
+}
+.auth-form {
+  max-width: 440px;
+}
+.auth-form input {
+  background: white;
+}
+.auth-form .muted,
+.auth-form label,
+.auth-switch,
+.auth-form .form-link,
+.back {
+  font-size: 14px;
+}
+.auth-orbits {
+  transform: translateX(-20%);
+}
+.auth-orbits b {
+  color: var(--violet);
+  animation: glint 5s ease-in-out infinite alternate;
+}
+.auth-orbits span {
+  border-color: #fff9;
+}
+@media (max-width: 1150px) {
+  .limit {
+    width: 91%;
+  }
+  .nb-hero {
+    grid-template-columns: 50% 47%;
+    padding-top: 34px;
+  }
+  .nb-intro h1 {
+    font-size: 5.83vw;
+  }
+  .idea-actions {
+    gap: 6px;
+  }
+  .idea-actions button {
+    font-size: 14px;
+    padding: 10px 14px;
+  }
+  .nb-bar nav {
+    gap: 22px;
+  }
+  .nb-bar {
+    font-size: 14px;
+  }
+  .user-nav {
+    gap: 17px;
+  }
+  .brand {
+    font-size: 25px;
+  }
+  .nb-stage {
+    aspect-ratio: 1.08;
+  }
+  .nb-poster {
+    border-width: 3px;
+  }
+  .auth-story:after {
+    height: 57%;
+  }
+}
+@media (max-width: 940px) {
+  .nb-bar .links {
+    display: none;
+  }
+  .nb-menu {
+    display: grid;
+    padding: 3px;
+    color: var(--ink);
+    background: transparent;
+    min-height: 0;
+  }
+  .nb-menu:hover:not(:disabled) {
+    color: var(--violet);
+  }
+  .nb-bar .links.expanded {
+    display: grid;
+    position: absolute;
+    right: 0;
+    top: 88%;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 20px 26px;
+    box-shadow: 0 12px 35px #331e8026;
+  }
+  .nb-intro h1 {
+    margin: 16px 0;
+  }
+  .nb-intro > p {
+    font-size: 15px;
+    margin-bottom: 20px;
+  }
+  .idea-box {
+    padding: 11px;
+    border-radius: 17px;
+  }
+  .idea-box textarea {
+    font-size: 14px;
+    height: 52px;
+  }
+  .idea-actions button {
+    font-size: 13px;
+    padding: 10px 12px;
+    min-height: 39px;
+  }
+  .ideas {
+    gap: 6px;
+  }
+  .ideas button {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+  .lang,
+  .format {
+    font-size: 12px;
+  }
+  .format {
+    padding: 6px;
+  }
+  .nb-stage {
+    aspect-ratio: 1;
+  }
+  .sleeve-lake {
+    left: 0;
+  }
+  .sleeve-tokyo {
+    right: 0;
+  }
+  .sleeve {
+    width: 40%;
+    top: 16%;
+  }
+  .sleeve-orbit {
+    width: 48%;
+    left: 26%;
+    top: 4%;
+  }
+  .nb-process {
+    gap: 3%;
+  }
+  .nb-process p {
+    font-size: 14px;
+  }
+  .nb-process h3 {
+    font-size: 20px;
+  }
+  .template-rail {
+    grid-auto-columns: calc((100% - 40px) / 3);
+  }
+  .nb-faq {
+    display: block;
+  }
+  .nb-faq h2 {
+    margin-bottom: 32px;
+  }
+  .automation-banner {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 740px) {
+  .limit {
+    width: 89%;
+  }
+  .nb-bar {
+    height: 71px;
+  }
+  .brand {
+    font-size: 23px;
+    gap: 4px;
+  }
+  .user-nav {
+    gap: 13px;
+    font-size: 13px;
+  }
+  .user-nav .button {
+    font-size: 12px;
+    padding: 10px 15px;
+    min-height: 36px;
+    gap: 4px;
+  }
+  .nb-hero {
+    display: flex;
+    flex-direction: column;
+    padding: 27px 0 46px;
+  }
+  .nb-intro {
+    width: 100%;
+    max-width: 540px;
+    text-align: center;
+  }
+  .nb-intro h1 {
+    font-size: clamp(37px, 10.8vw, 65px);
+    margin: 17px 0;
+  }
+  .nb-intro > p {
+    font-size: 16px;
+    margin: 0 auto 23px;
+    max-width: 455px;
+  }
+  .nb-kicker {
+    font-size: 11px;
+    padding: 7px 12px;
+  }
+  .nb-stage {
+    width: min(94%, 415px);
+    aspect-ratio: 1;
+    margin-top: 40px;
+  }
+  .sleeve-orbit {
+    transform: translateZ(22px);
+  }
+  .idea-box {
+    padding: 13px;
+    text-align: left;
+  }
+  .idea-box textarea {
+    font-size: 16px;
+  }
+  .ideas {
+    justify-content: center;
+    font-size: 12px;
+    gap: 7px;
+  }
+  .ideas button {
+    padding: 6px 10px;
+  }
+  .nb-block {
+    padding-block: 32px;
+  }
+  .nb-block h2 {
+    font-size: 28px;
+  }
+  .nb-line {
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .rail-nav {
+    gap: 7px;
+  }
+  .rail-nav button {
+    width: 35px;
+    height: 35px;
+  }
+  .template-rail {
+    grid-auto-columns: 67%;
+    scroll-padding-left: 4px;
+    margin-right: -6.1%;
+    padding-right: 6%;
+  }
+  .screenings,
+  .nb-process {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .nb-process {
+    margin: 26px 0;
+  }
+  .nb-process h3 {
+    margin: 10px 0 6px;
+  }
+  .nb-process .joiner {
+    display: none;
+  }
+  .nb-how {
+    padding: 28px;
+    border-radius: 22px;
+  }
+  .nb-bottom {
+    flex-wrap: wrap;
+    gap: 15px;
+    font-size: 13px;
+  }
+  .nb-bottom .brand {
+    font-size: 18px;
+  }
+  .nb-faq summary {
+    font-size: 16px;
+  }
+  .auth-story:after {
+    display: none;
+  }
+  .sidebar {
+    z-index: 30;
+  }
+  .mobile-toggle {
+    color: #5636b2;
+  }
+  .mobile-toggle:hover:not(:disabled) {
+    color: white;
+  }
+  .nb-faq h2 {
+    margin-bottom: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .limit {
+    width: 90%;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .user-nav {
+    gap: 10px;
+  }
+  .user-nav .button {
+    padding: 9px 12px;
+  }
+  .user-nav .button .ico {
+    display: none;
+  }
+  .nb-intro > p {
+    font-size: 15px;
+    padding-inline: 5px;
+  }
+  .idea-box textarea {
+    font-size: 14px;
+    height: 45px;
+  }
+  .nb-hero {
+    padding-top: 22px;
+  }
+  .nb-block h2 {
+    font-size: 24px;
+  }
+  .nb-bottom .brand {
+    width: 100%;
+  }
+  .idea-actions button {
+    gap: 7px;
+  }
+  .nb-stage {
+    margin-top: 29px;
+  }
+  .nb-hero {
+    padding-bottom: 33px;
+  }
+}
+@media (max-width: 390px) {
+  .ideas span,
+  .idea-actions .format {
+    display: none;
+  }
+  .idea-actions button {
+    font-size: 13px;
+  }
+  .nb-intro h1 {
+    font-size: 10.65vw;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  .user-nav .button {
+    font-size: 11px;
+    padding: 8px 11px;
+  }
+  .nb-bar {
+    height: 66px;
+  }
+  .user-nav {
+    font-size: 12px;
+  }
+  .nb-block h2 {
+    font-size: 22px;
+  }
+  .rail-nav button {
+    width: 30px;
+    height: 30px;
+  }
+  .film-strip {
+    gap: 5px;
+  }
+  .ideas button {
+    padding: 6px 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *:before,
+  *:after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .joiner {
+    stroke-dashoffset: 0;
+  }
+}
+.local-hint {
+  background: #eee9ff;
+  margin: 16px 0;
+}
+.local-hint code {
+  display: block;
+  margin: 9px 0 0;
+  overflow-wrap: anywhere;
+}
+.campaign .controls fieldset > .inline-action {
+  margin-top: 10px;
+  display: block;
+}

@@ -1,14 +1,24 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "./styles.css";
+import "./studio.css";
+import "./automation.css";
+import "./responsive.css";
+const geist = localFont({
+  src: "../../../node_modules/next/dist/next-devtools/server/font/geist-latin.woff2",
+  weight: "100 900",
+  variable: "--geist",
+  display: "swap",
+});
 export const metadata: Metadata = {
-  title: "Newbert — Ideas worth explaining",
+  title: "Newbert | AI Video Studio",
   description:
-    "A personal studio for Hindi and Hinglish educational motion graphics.",
+    "Create Hindi and Hinglish videos with AI storyboards, animated captions and social templates.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
-      <body>{children}</body>
+      <body className={geist.variable}>{children}</body>
     </html>
   );
 }

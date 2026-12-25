@@ -223,16 +223,15 @@ export function StudioHome() {
       <div className="page-heading heading-with-action">
         <div>
           <span className="eyebrow">YOUR PERSONAL STUDIO</span>
-          <h1>A good idea starts here.</h1>
+          <h1>Your video studio</h1>
           <p className="muted">
-            Your projects and finished videos, together. Play a video here or
-            open its storyboard to continue creating.
-          </p>
+            Play your finished videos, continue editing or prepare a social campaign.</p>
         </div>
         <Link className="button" href="/app/create">
           ＋ New project
         </Link>
       </div>
+      <Link className="automation-banner" href="/app/automation"><strong>Social automation</strong><span>Turn a brief into a reel, caption and lead link →</span></Link>
       <section
         className="panel studio-steps"
         aria-label="Simple video workflow"

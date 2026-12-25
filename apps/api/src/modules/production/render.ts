@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { writeFile, readFile, stat, access } from "node:fs/promises";
+import { writeFile, readFile, stat, access, open, unlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import {
   sceneOps,
@@ -33,6 +34,32 @@ export async function run(
   signal?: AbortSignal,
   timeout = 300000,
 ) {
+  // Windows process isolation can deny anonymous pipes even when the encoder
+  // itself is available. Keep stderr confined to the job's private folder.
+  if (process.platform === "win32") {
+    const path = join(cwd, "ffmpeg-" + randomUUID() + ".log");
+    const log = await open(path, "wx+", 0o600);
+    try {
+      const code = await new Promise<number | null>((done, fail) => {
+        const child = spawn(ffmpeg(), args, {
+          cwd, windowsHide: true, timeout, stdio: ["ignore", "ignore", log.fd],
+          ...(signal ? {signal} : {}),
+        });
+        child.once("error", fail);
+        child.once("close", done);
+      });
+      if (code !== 0) throw Error("Encoding failed");
+      const size = (await log.stat()).size;
+      const tail = Buffer.alloc(Math.min(size, 40000));
+      const {bytesRead} = await log.read(tail, 0, tail.length, size - tail.length);
+      return tail.toString("utf8", 0, bytesRead);
+    } catch {
+      throw new ProductionError(signal?.aborted ? "RENDER_CANCELLED" : "ENCODER_FAILED");
+    } finally {
+      await log.close();
+      await unlink(path).catch(() => {});
+    }
+  }
   return new Promise<string>((done, fail) => {
     const child = spawn(ffmpeg(), args, {
       cwd,

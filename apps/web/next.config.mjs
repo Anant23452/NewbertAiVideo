@@ -12,6 +12,12 @@ if (api) {
   }
 }
 export default {
+  // Some Windows workspaces allow worker threads but disallow child-process pipes.
+  ...(process.env.NEWBERT_THREADED_BUILD === "1" ? {
+    // npm run build:web:threaded invokes the native TS 7 checker separately.
+    experimental: { workerThreads: true, cpus: 2 },
+    typescript: { ignoreBuildErrors: true },
+  } : {}),
   poweredByHeader: false,
   logging: { incomingRequests: false, browserToTerminal: false },
   devIndicators: false,

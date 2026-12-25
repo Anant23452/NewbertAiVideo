@@ -1,0 +1,378 @@
+.campaign-page,
+.signup-page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 66% 52% at 90% 8%, #dfd3ff, transparent),
+    linear-gradient(136deg, #eaeaff, #f5f3ff 55%, #ffe3d9);
+}
+.campaign-page .campaign {
+  max-width: 1120px;
+  margin: auto;
+  padding: 34px 0 90px;
+}
+.campaign-page .page-heading {
+  margin-bottom: 32px;
+}
+.campaign .page-heading h1 {
+  font-size: clamp(36px, 4.5vw, 60px);
+  line-height: 1.06;
+  letter-spacing: -0.066em;
+  margin: 18px 0 12px;
+  font-weight: 680;
+}
+.campaign .page-heading p {
+  font-size: 17px;
+  max-width: 720px;
+}
+.editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.85fr);
+  gap: 27px;
+  align-items: start;
+}
+.controls {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.controls fieldset,
+.controls section {
+  min-width: 0;
+  margin: 0;
+}
+.controls h2 {
+  font-weight: 635;
+  font-size: 26px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 22px;
+  letter-spacing: -0.05em;
+}
+.controls h2 span {
+  height: 32px;
+  width: 32px;
+  font-size: 15px;
+  background: #ece5ff;
+  color: #5a30e1;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+.controls label,
+.signup-page label {
+  font-size: 14px;
+  font-weight: 580;
+  color: var(--ink);
+  margin: 16px 0 0;
+}
+.controls label textarea,
+.controls label select,
+.controls label input,
+.signup-page input {
+  display: block;
+  margin: 7px 0 0;
+  font-size: 15px;
+  font-weight: 430;
+  line-height: 1.5;
+  border-radius: 11px;
+  background: #fafaff;
+  border-color: #d9d7ec;
+  resize: vertical;
+}
+.controls label select {
+  height: 48px;
+  cursor: pointer;
+  resize: none;
+}
+.controls .two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.controls .styles {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 11px 0 6px;
+}
+.styles button {
+  padding: 0;
+  aspect-ratio: 0.78;
+  overflow: hidden;
+  isolation: isolate;
+  border: 0;
+  border-radius: 10px;
+  min-height: 0;
+}
+.styles img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.styles button[aria-pressed="true"] {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+.controls summary {
+  font-weight: 580;
+  color: var(--violet);
+  align-items: center;
+}
+.controls details {
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+  padding: 17px 0 0;
+  margin-top: 23px;
+}
+.controls details p,
+.campaign .fine,
+.signup-page p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 12px 0;
+}
+.controls .ack,
+.signup-page .ack {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.5;
+  font-size: 14px;
+  color: #514974;
+  font-weight: 450;
+  margin: 17px 0;
+}
+.ack input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--violet);
+}
+.controls .actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.controls button,
+.controls .button {
+  font-size: 14px;
+  padding: 11px 15px;
+}
+.lead-manager {
+  border: 0;
+  padding: 0;
+}
+.lead-manager .inline-action {
+  display: block;
+  margin: 9px 0;
+}
+.inline-action {
+  font-weight: 620;
+  color: var(--violet);
+}
+.lead-manager article,
+.delivery {
+  background: #f4f2ff;
+  border-radius: 14px;
+  padding: 18px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.delivery p {
+  font-size: 14px;
+}
+.delivery h3 {
+  margin-bottom: 13px;
+}
+.post-state {
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.reel-preview {
+  position: sticky;
+  top: 15px;
+  padding: 22px;
+  text-align: center;
+  min-width: 0;
+}
+.reel-preview .nb-line {
+  margin-bottom: 15px;
+}
+.reel-preview h3 {
+  margin: 0;
+}
+.reel-preview .pill {
+  font-size: 12px;
+  background: #f3efff;
+  color: #5333b3;
+  padding: 5px 10px;
+}
+.reel-monitor {
+  aspect-ratio: 9/16;
+  width: min(100%, 30dvh);
+  min-width: 170px;
+  overflow: hidden;
+  margin-inline: auto;
+  border-radius: 18px;
+  background: #292649;
+}
+.reel-monitor canvas,
+.reel-monitor video {
+  width: 100%;
+  height: 100%;
+  vertical-align: top;
+}
+.reel-preview .scene-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 17px 0 3px;
+}
+.scene-switch button {
+  border: 0;
+  background: #f3f2ff;
+  font-size: 12px;
+  color: #635985;
+  min-height: 32px;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-weight: 580;
+}
+.scene-switch button[aria-pressed="true"] {
+  background: #e4dcff;
+  color: #5a31d7;
+}
+.reel-preview .full {
+  margin-top: 13px;
+}
+.reel-preview .fine {
+  font-size: 12px;
+  margin-bottom: 0;
+}
+.reel-preview progress {
+  margin: 18px 0 6px;
+  accent-color: var(--violet);
+  width: 100%;
+}
+.reel-preview .message {
+  margin-top: 15px;
+}
+.reel-preview p {
+  margin: 0;
+}
+.signup-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 42px;
+  padding: 48px 6%;
+}
+.signup-page .panel {
+  width: min(100%, 490px);
+  overflow-wrap: anywhere;
+}
+.signup-page h1 {
+  font-size: 34px;
+  margin: 15px 0 30px;
+}
+.signup-page .tag {
+  font-size: 14px;
+}
+.campaign fieldset[disabled] button {
+  pointer-events: none;
+}
+@media (max-width: 1080px) {
+  .app-main .editor-grid {
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 15px;
+  }
+  .app-main .controls .panel {
+    padding: 18px;
+  }
+  .app-main .controls .styles {
+    gap: 6px;
+  }
+  .app-main .reel-preview {
+    padding: 15px;
+  }
+  .app-main .scene-switch button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 940px) {
+  .editor-grid {
+    gap: 19px;
+  }
+  .controls .panel,
+  .reel-preview {
+    padding: 19px;
+  }
+  .campaign .controls .styles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .controls .styles button {
+    aspect-ratio: 1.28;
+  }
+  .scene-switch button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 760px), (min-width: 761px) and (max-width: 920px) {
+  .editor-grid,
+  .app-main .editor-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .controls {
+    display: contents;
+  }
+  .controls > .panel:nth-child(1) {
+    order: 1;
+  }
+  .controls > .panel:nth-child(2) {
+    order: 2;
+  }
+  .reel-preview {
+    position: static;
+    order: 3;
+  }
+  .controls > .panel:nth-child(3) {
+    order: 4;
+  }
+  .campaign-page .campaign {
+    padding-top: 20px;
+  }
+  .campaign .page-heading {
+    margin-bottom: 22px;
+  }
+  .campaign .page-heading p {
+    font-size: 15px;
+  }
+  .campaign .two {
+    gap: 9px;
+  }
+  .campaign label select {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .controls h2 {
+    font-size: 23px;
+  }
+  .controls .styles {
+    gap: 11px;
+  }
+  .controls .actions {
+    flex-wrap: wrap;
+  }
+  .controls .actions > * {
+    flex: auto;
+  }
+}

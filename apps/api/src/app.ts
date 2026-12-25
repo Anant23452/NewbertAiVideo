@@ -1,4 +1,5 @@
 import { registerInstagramRoutes } from "./modules/instagram/routes.js";
+import { registerSocialRoutes } from "./modules/social/routes.js";
 import type { InstagramProvider } from "./modules/instagram/provider.js";
 import Fastify from "fastify";
 import type pg from "pg";
@@ -26,6 +27,7 @@ export function buildApi(
     ? (options.media ?? createMediaStore())
     : undefined;
   const app = Fastify({
+    routerOptions: { maxParamLength: 160 },
     logger: false,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
     genReqId: () => randomUUID(),
@@ -79,6 +81,7 @@ export function buildApi(
   });
   if (options.identity && options.database) {
     registerIdentityRoutes(app, options.database, options.identity);
+    registerSocialRoutes(app, options.database, options.identity);
     registerInstagramRoutes(
       app,
       options.database,

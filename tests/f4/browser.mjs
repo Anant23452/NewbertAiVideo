@@ -1,3 +1,4 @@
+import { randomBytes, randomUUID } from "node:crypto";
 import { chromium } from "playwright";
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -16,8 +17,8 @@ const context = await browser.newContext();
 const page = await context.newPage();
 const base = process.env.BROWSER_TEST_ORIGIN || "http://127.0.0.1:3001";
 const results = [];
-const email = "f4-" + Date.now() + "@example.test";
-const password = "F4-local-check!4829";
+const email = randomUUID() + "@example.test";
+const password = randomBytes(24).toString("base64url");
 const check = (name) => {
   results.push(name);
   console.log("PASS " + name);
@@ -42,8 +43,11 @@ try {
   check("Direct verification visits do not claim verified status");
   await page.goto(base);
   await page
-    .getByRole("heading", { name: "Turn your ideas into videos that explain." })
+    .getByRole("heading", { name: "Turn ideas into stunning videos." })
     .waitFor();
+  await page.getByRole("button", { name: /Play Chasing Light/ }).click();
+  await page.locator("dialog video").waitFor();
+  await page.getByLabel("Close video").click();
   check("Homepage renders with actual example video");
   for (const width of [1440, 768, 390, 360]) {
     await page.setViewportSize({ width, height: 950 });
@@ -85,7 +89,7 @@ try {
   await page.getByRole("button", { name: "Sign in", exact: false }).click();
   await page.waitForURL(base + "/app");
   await page
-    .getByRole("heading", { name: "A good idea starts here." })
+    .getByRole("heading", { name: "Your video studio" })
     .waitFor();
   check("Verified sign-in opens private workspace");
   assert(

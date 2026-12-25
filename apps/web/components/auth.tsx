@@ -153,6 +153,7 @@ export default function Auth({ mode }: { mode: Mode }) {
               ? "The link may have expired. Request a new verification email."
               : descriptions[mode]}
           </p>
+          {mode==="check-email" && <LocalMailHint recovery={recovery}/>}
           {mode === "verify-email" ? (
             <Link
               className="button full"
@@ -317,4 +318,12 @@ export default function Auth({ mode }: { mode: Mode }) {
       </section>
     </main>
   );
+}
+
+function LocalMailHint({recovery}:{recovery:boolean}){
+  const [local,setLocal]=useState(false);
+  useEffect(()=>setLocal(["localhost","127.0.0.1"].includes(location.hostname)),[]);
+  if(!local)return null;
+  return <div className="message local-hint">With local mail enabled, open a terminal in the project folder. Replace the address below with yours and run
+  <code>npm run auth:mail -- you@example.com {recovery?"--reset ":""}--open</code></div>
 }

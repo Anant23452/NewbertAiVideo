@@ -1,4 +1,5 @@
 import { buildApi } from "./app.js";
+import { socialConfig, startDeliveryLoop } from "./modules/social/delivery.js";
 import { readApiConfig } from "./config.js";
 import {
   createRuntimePool,
@@ -54,6 +55,14 @@ try {
     ...(database ? { database } : {}),
     ...(identity ? { identity } : {}),
   });
+  if (authConfig && database && process.env.WORKER_DATABASE_URL) {
+    const cfg = socialConfig(authConfig.origin);
+    if(cfg.enabled){
+      const reader=createRuntimePool(process.env.WORKER_DATABASE_URL);
+      const stop=startDeliveryLoop(reader,database,cfg,authConfig.secret);
+      app.addHook("onClose",async()=>{stop();await reader.end()});
+    }
+  }
   app.addHook("onClose", async () => {
     await identityPool?.end();
     await database?.end();

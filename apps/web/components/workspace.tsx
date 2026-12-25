@@ -10,7 +10,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { InstagramPanel } from "./instagram";
 import { UsageSettings } from "./usage-settings";
-import { Brand } from "./brand";
+import { Brand, Icon } from "./brand";
 import { api, ApiError } from "../lib/api";
 type Workspace = {
   id: string;
@@ -34,12 +34,13 @@ export function useWorkspace() {
   return c;
 }
 const links = [
-  ["/app", "◫", "Overview"],
-  ["/app/projects", "▧", "Projects"],
-  ["/app/create", "✦", "Create a video"],
-  ["/app/publishing", "↗", "Publishing"],
-  ["/app/settings", "⚙", "Settings"],
-];
+  ["/app", "home", "Overview"],
+  ["/app/projects","projects","Projects"],
+  ["/app/create","video","Create a video"],
+  ["/app/automation","bolt","Automation"],
+  ["/app/publishing","send","Publishing"],
+  ["/app/settings","settings","Settings"]
+] as const;
 export default function WorkspaceShell({
   children,
 }: {
@@ -147,16 +148,16 @@ export default function WorkspaceShell({
                     : undefined
                 }
               >
-                <span aria-hidden="true">{icon}</span>
+                <Icon name={icon} size={18}/>
                 {label}
               </Link>
             ))}
           </nav>
           <div className="sidebar-bottom">
             <div className="pilot-label">
-              <i /> EARLY DEVELOPMENT
+              <i /> PRIVATE STUDIO
             </div>
-            <p>We’re building your studio, one feature at a time.</p>
+            <p>Review your voice allowance and connected accounts in Settings.</p>
             <button
               className="secondary full"
               disabled={busy}
@@ -181,34 +182,11 @@ export default function WorkspaceShell({
           </header>
           <main className="app-content">{children}</main>
           <footer className="app-footer">
-            A little curiosity. A clearer explanation.
+            <a href="/Newbert-Studio-Guide.html" target="_blank" rel="noreferrer">Open the studio guide ↗</a>
           </footer>
         </div>
       </div>
     </Context.Provider>
-  );
-}
-export function FuturePage({ kind }: { kind: "publishing" }) {
-  return (
-    <>
-      <div className="page-heading">
-        <span className="eyebrow">YOUR STUDIO</span>
-        <h1>Publishing</h1>
-        <p className="muted">Share when the story is ready.</p>
-      </div>
-      <section className="empty-state panel">
-        <div className="empty-symbol">↗</div>
-        <span className="tag">COMING SOON</span>
-        <h2>Your videos, out in the world.</h2>
-        <p>
-          Instagram connection and scheduling are being built. No account is
-          connected and nothing will be posted.
-        </p>
-        <Link className="button secondary" href="/app">
-          Back to overview
-        </Link>
-      </section>
-    </>
   );
 }
 export function Settings() {
@@ -262,7 +240,7 @@ export function Settings() {
       <form className="panel settings-panel" onSubmit={save}>
         <h3>Workspace timezone</h3>
         <p className="muted">
-          Used for future publishing schedules. Choose an IANA timezone.
+          Choose an IANA timezone for your workspace.
         </p>
         <label htmlFor="timezone">Timezone</label>
         <input

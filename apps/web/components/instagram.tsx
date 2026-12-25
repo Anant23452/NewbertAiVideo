@@ -20,7 +20,7 @@ type State = {
     missing: string[];
     requiredScopes: string[];
     professionalAccountRequired: boolean;
-    publishingAvailable: false;
+    publishingAvailable: boolean;
   };
 };
 const outcomes: Record<string, string> = {
@@ -256,8 +256,9 @@ export function InstagramPanel({
         </>
       )}
       <p className="fine">
-        Scheduling and posting are the next milestone. No video will be posted
-        from this screen.
+        {state?.setup.publishingAvailable
+          ? "Review and approve a reel in Automation to publish. Connecting alone will never send it."
+          : "Direct publishing is disabled on this server. Use Automation to download a reel and copy its caption."}
       </p>
       <p>
         <Link href="/app/projects">Open saved videos →</Link>
@@ -272,10 +273,10 @@ export function Publishing() {
         <span className="eyebrow">CONNECT BEFORE PUBLISHING</span>
         <h1>Publishing</h1>
         <p className="muted">
-          Link one Instagram account to your private workspace.
+          Prepare your caption and reel in Automation, then share the approved file from your device.
         </p>
       </div>
-      <InstagramPanel returnPath="/app/publishing" />
+      <Link className="button" href="/app/automation">Prepare a social post</Link><InstagramPanel returnPath="/app/publishing" />
     </>
   );
 }

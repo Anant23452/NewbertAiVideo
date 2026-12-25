@@ -337,12 +337,14 @@ export function CreateProject() {
   useEffect(() => {
     try {
       const d = JSON.parse(sessionStorage.getItem("newbert-topic") || "null");
-      if (d && typeof d.topic === "string")
+      if (d && typeof d.topic === "string") {
+        setTitle(d.topic.trim().slice(0, 80));
         setBrief((old) => ({
           ...old,
           topic: d.topic,
           language: d.language === "Hindi" ? "Hindi" : "Hinglish",
         }));
+      }
     } catch {}
   }, []);
   async function create(e: React.FormEvent) {
