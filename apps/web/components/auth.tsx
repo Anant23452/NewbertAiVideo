@@ -128,7 +128,7 @@ export default function Auth({ mode }: { mode: Mode }) {
             <br />
             <em>understood.</em>
           </h1>
-          <p>Hindi. Hinglish. A world of things to explain.</p>
+          <p>Create videos and send links through Instagram DMs.</p>
           <div className="auth-orbits">
             <span />
             <span />
@@ -142,7 +142,7 @@ export default function Auth({ mode }: { mode: Mode }) {
           ← Back to home
         </Link>
         <div className="auth-form">
-          <span className="tag">NEWBERT AI VIDEO</span>
+          <span className="tag">NEWBIRD SOCIAL AUTOMATION</span>
           <h2>
             {verificationError
               ? "This link could not be verified."
@@ -274,7 +274,7 @@ export default function Auth({ mode }: { mode: Mode }) {
           {mode === "sign-in" && (
             <>
               <p className="auth-switch">
-                New to Newbert?{" "}
+                New to Newbird?{" "}
                 <Link href={"/create-account?next=" + encodeURIComponent(next)}>
                   Create an account
                 </Link>

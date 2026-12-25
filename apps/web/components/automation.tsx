@@ -54,8 +54,8 @@ function signupText(platform: string, language: string) {
 }
 export function Automation({ csrf }: { csrf?: string }) {
   const [topic, topicSet] = useState(templates[0].topic),
-    [lang, langSet] = useState("Hinglish");
-  const [reel, setReel] = useState(() => plan("", "Hinglish", "orbit")),
+    [lang, langSet] = useState("English");
+  const [reel, setReel] = useState(() => plan("", "English", "orbit")),
     [pos, setPos] = useState(0);
   const [channel, setChannel] = useState("Instagram"),
     [link, setLink] = useState(""),
@@ -106,12 +106,12 @@ export function Automation({ csrf }: { csrf?: string }) {
       if (new URL(location.href).searchParams.get("channel") === "linkedin")
         setChannel("LinkedIn");
       const seed = JSON.parse(
-        sessionStorage.getItem("newbert-topic") || "null",
+        sessionStorage.getItem("newbird-idea") || "null",
       );
       if (seed?.topic)
         changeIdea(
           seed.topic,
-          seed.language === "Hindi" ? "Hindi" : "Hinglish",
+          seed.language === "Hindi" || seed.language === "Hinglish" ? seed.language : "English",
           findTemplate(seed.design).id,
         );
     } catch {}
@@ -318,7 +318,11 @@ export function Automation({ csrf }: { csrf?: string }) {
         <span className="nb-kicker">
           <Icon name="bolt" size={16} /> Social automation
         </span>
-        <h1>Reels &amp; leads</h1><p>This editor exports a silent template. <Link href="/app/create">Create a narrated AI video instead</Link></p>
+        <h1>Create a video</h1>
+        <nav aria-label="Video format" className="format-switch">
+          <Link href="/app/create" onClick={()=>rememberIdea(topic,lang,reel.design)}>Narrated video</Link>
+          <span aria-current="page">Silent Reel</span>
+        </nav>
         <p>
           Shape three scenes, render a vertical video and prepare a post for
           your audience.
@@ -357,7 +361,7 @@ export function Automation({ csrf }: { csrf?: string }) {
                   value={lang}
                   onChange={(e) => changeIdea(topic, e.target.value)}
                 >
-                  <option>Hinglish</option>
+                  <option>English</option><option>Hinglish</option>
                   <option>Hindi</option>
                 </select>
               </label>
@@ -501,7 +505,7 @@ export function Automation({ csrf }: { csrf?: string }) {
               </label>
             ))}
           </fieldset>
-          <section className="panel">
+          <section className="panel" id="lead-forms">
             <h2>
               <span>3</span> Prepare the post
             </h2>

@@ -263,7 +263,7 @@ function BriefFields({
               })
             }
           >
-            <option>Hinglish</option>
+            <option>English</option><option>Hinglish</option>
             <option>Hindi</option>
           </select>
         </label>
@@ -327,7 +327,7 @@ export function CreateProject() {
   const [title, setTitle] = useState(""),
     [brief, setBrief] = useState<Brief>({
       topic: "",
-      language: "Hinglish",
+      language: "English",
       audience: "college",
       mode: "guided",
     }),
@@ -336,13 +336,13 @@ export function CreateProject() {
     [error, setError] = useState("");
   useEffect(() => {
     try {
-      const d = JSON.parse(sessionStorage.getItem("newbert-topic") || "null");
+      const d = JSON.parse(sessionStorage.getItem("newbird-idea") || "null");
       if (d && typeof d.topic === "string") {
         setTitle(d.topic.trim().slice(0, 80));
         setBrief((old) => ({
           ...old,
           topic: d.topic,
-          language: d.language === "Hindi" ? "Hindi" : "Hinglish",
+          language: d.language === "Hindi" || d.language === "Hinglish" ? d.language : "English",
         }));
       }
     } catch {}
@@ -357,7 +357,7 @@ export function CreateProject() {
         { title: title.trim(), brief, style: { preset } },
         me.csrfToken,
       );
-      sessionStorage.removeItem("newbert-topic");
+      sessionStorage.removeItem("newbird-idea");
       router.push("/app/projects/" + p.id);
     } catch (e) {
       setError(errorText(e));

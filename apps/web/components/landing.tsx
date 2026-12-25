@@ -6,33 +6,41 @@ import { Brand, Icon } from "./brand";
 import { artwork, rememberIdea, templates } from "../lib/templates";
 import { Motion } from "./motion";
 
-const reel = "/studio/Chasing-Light.mp4";
-const movies = [
-  {
-    title: "Why sunsets turn red",
-    file: reel,
-    cover: "orbit",
-    time: "0:15",
-    desc: "Hinglish · Silent motion study",
-    offset: 0,
-  },
-  {
-    title: "How computers understand binary",
-    file: "/examples/binary.mp4",
-    cover: "chip",
-    time: "0:21",
-    desc: "Hinglish · Narration by ElevenLabs",
-    offset: 0,
-  },
-  {
-    title: "The spotlight effect",
-    file: "/examples/psychology.mp4",
-    cover: "mind",
-    time: "0:39",
-    desc: "Hindi · Narration by ElevenLabs",
-    offset: 0,
-  },
-];
+const movies = [{
+  title: "Why sunsets turn red", file: "/studio/Sunset-English.mp4", cover: "orbit",
+  time: "0:15", desc: "English · Silent film", offset: 0,
+}];
+
+function ReplyDemo(){
+  const [word,type]=useState("GUIDE");
+  const [attempt,tryWord]=useState<{text:string}|null>(null);
+  return <section id="replies" className="limit nb-block reveal">
+    <div className="bird-demo">
+      <div>
+        <span className="demo-eyebrow"><Icon name="send" size={16}/> Instagram automation</span>
+        <h2>One comment.<br/><em>One private link.</em></h2>
+        <p>Choose a keyword and paste your link. When someone comments that word on your Instagram Reel, Newbird sends your link in a direct message.</p>
+        <Link href="/app/replies" className="button">Set up replies <Icon name="arrow" size={17}/></Link>
+      </div>
+      <div className="try-dm">
+        <div className="demo-title"><strong>Try a comment</strong><small>Preview only</small></div>
+        <form onSubmit={e=>{e.preventDefault();tryWord({text:word.trim()})}}>
+          <input aria-label="Test comment" maxLength={80} placeholder="Type GUIDE" value={word} onChange={e=>{type(e.target.value);tryWord(null)}}/>
+          <button disabled={!word.trim()}>Try it <Icon name="send" size={17}/></button>
+        </form>
+        <div aria-live="polite" className="demo-result">
+          {attempt && attempt.text.toUpperCase()!=="GUIDE" ? <p>No match. Try just the word GUIDE.</p> :
+          <div key={attempt?"sent":"sample"} className={attempt?"dm-sent":""}>
+            <small>{attempt?"Matched GUIDE · DM preview":"Example reply"}</small>
+            <p>Here’s the guide you asked for!</p>
+            <a href="/Newbert-Social-Setup.pdf" target="_blank" rel="noopener"><Icon name="layers" size={16}/> Open setup guide <Icon name="upRight" size={15}/></a>
+          </div>}
+        </div>
+        <small>This demo never posts or sends a message.</small>
+      </div>
+    </div>
+  </section>
+}
 
 export function TopBar() {
   const [expanded, setExpanded] = useState(false);
@@ -47,7 +55,7 @@ export function TopBar() {
       >
         <Link href="/#templates">Templates</Link>
         <Link href="/#how">How it works</Link>
-        <Link href="/app/replies">
+        <Link href="/#replies">
           Comment replies
           <Icon name="bolt" size={15} />
         </Link>
@@ -120,7 +128,9 @@ const hints = [templates[0].topic, templates[4].topic, templates[1].topic];
 export function Landing() {
   const [film, watch] = useState<(typeof movies)[number] | null>(null);
   const [topic, setTopic] = useState(""),
-    [language, setLang] = useState("Hinglish");
+    [language, setLang] = useState("English");
+  const [expandedArt,fan]=useState(false);
+  const [cards,arrange]=useState([...templates.slice(1),templates[0]]);
   const [selected, select] = useState("orbit");
   const rail = useRef<HTMLDivElement>(null),
     input = useRef<HTMLTextAreaElement>(null);
@@ -152,15 +162,15 @@ export function Landing() {
         <main className="nb-hero limit">
           <div className="nb-intro">
             <div className="nb-kicker">
-              <Icon name="spark" size={17} /> Newbert Social
+              <Icon name="spark" size={17} /> AI video &amp; Instagram automation
             </div>
             <h1>
-              Turn ideas into
+              Create a Reel.
               <br />
-              <em>stunning videos.</em>
+              <em>Send the link.</em>
             </h1>
             <p>
-              Create narrated Hindi or Hinglish videos. Send a private link when someone comments your keyword on Instagram.
+              Turn an idea into a video and post it to Instagram. When someone comments <strong>GUIDE</strong>, automatically send them your link in a DM.
             </p>
             <form
               className="idea-box"
@@ -192,7 +202,7 @@ export function Landing() {
                     value={language}
                     onChange={(e) => setLang(e.target.value)}
                   >
-                    <option>Hinglish</option>
+                    <option>English</option><option>Hinglish</option>
                     <option>Hindi</option>
                   </select>
                   <Icon name="down" size={14} />
@@ -222,7 +232,10 @@ export function Landing() {
               ))}
             </div>
           </div>
-          <div className="nb-stage" aria-label="Featured film">
+          <div className={"nb-stage"+(expandedArt?" art-open":"")} aria-label="Featured film">
+            <div className="bird-fan" aria-hidden="true">
+              {["wild","run","mind","chip"].map(id=><img key={id} src={artwork(id)} alt=""/>)}
+            </div>
             <Motion />
             <div className="nb-deck">
               {["lake", "tokyo", "orbit"].map((cover, i) => (
@@ -232,10 +245,15 @@ export function Landing() {
                       [
                         "Watch the mountain lake scene",
                         "Watch the Tokyo sunset scene",
-                        "Play Chasing Light, 15 seconds",
+                        "Play Why sunsets turn red, 15 seconds",
                       ][i]
                     }
                     className="nb-poster"
+                    onPointerMove={e=>{
+                      const b=e.currentTarget.getBoundingClientRect();
+                      e.currentTarget.style.setProperty("--spot-x",100*(e.clientX-b.left)/b.width+"%");
+                      e.currentTarget.style.setProperty("--spot-y",100*(e.clientY-b.top)/b.height+"%");
+                    }}
                     onClick={() =>
                       watch({ ...movies[0], offset: [5, 10, 0][i] })
                     }
@@ -251,10 +269,11 @@ export function Landing() {
                       }
                       fetchPriority={i === 2 ? "high" : "auto"}
                     />
+                    <img className="hidden-scene" alt="" src={artwork(["tokyo","orbit","lake"][i])}/>
                     {i === 2 && (
                       <>
                         <span className="film-stamp">
-                          <span /> Preview
+                          <span /> English
                         </span>
                         <span className="glass-play">
                           <Icon name="play" size={30} />
@@ -272,6 +291,9 @@ export function Landing() {
                 </div>
               ))}
             </div>
+            <button type="button" className="fan-switch" aria-pressed={expandedArt} onClick={()=>fan(!expandedArt)}>
+              <Icon name="layers" size={16}/>{expandedArt?"Fold gallery":"Fan out images"}
+            </button>
             <svg className="flare" aria-hidden="true" viewBox="0 0 64 68">
               <path
                 d="M32 2Q35 33 62 34Q36 37 32 66Q28 37 2 34Q28 32 32 2"
@@ -290,12 +312,22 @@ export function Landing() {
           </div>
         </main>
       </div>
+      <ReplyDemo />
       <section id="templates" className="limit nb-block reveal">
         <div className="nb-line">
           <div>
             <h2>Start with a template</h2>
           </div>
           <div className="rail-nav">
+            <button className="shuffle" onClick={()=>{
+              const next=cards.slice();
+              for(let i=next.length-1;i>0;i--){
+                const j=Math.floor(Math.random()*(i+1));
+                [next[i],next[j]]=[next[j],next[i]];
+              }
+              if(next[0]===cards[0])next.push(next.shift()!);
+              arrange(next);rail.current?.scrollTo({left:0,behavior:"instant"});
+            }}><Icon name="spark" size={16}/> Shuffle</button>
             <button
               className="round"
               onClick={() => slide(-1)}
@@ -313,7 +345,7 @@ export function Landing() {
           </div>
         </div>
         <div className="template-rail" ref={rail}>
-          {[...templates.slice(1), templates[0]].map((t) => (
+          {cards.map((t,i) => (
             <button
               key={t.id}
               className="template"
@@ -321,6 +353,8 @@ export function Landing() {
             >
               <span className="template-img">
                 <img src={artwork(t.id)} alt="" />
+                <img className="next-art" src={artwork(cards[(i+1)%cards.length].id)} alt=""/>
+                <img className="last-art" src={artwork(cards[(i+2)%cards.length].id)} alt=""/>
                 <span>
                   <Icon name="upRight" size={22} />
                 </span>
@@ -333,7 +367,7 @@ export function Landing() {
       </section>
       <section id="how" className="nb-block limit reveal">
         <div className="nb-how">
-          <h2>From prompt to post</h2>
+          <h2>From idea to inbox</h2>
           <div className="nb-process">
             {(
               [
@@ -349,8 +383,8 @@ export function Landing() {
                 ],
                 [
                   "send",
-                  "Prepare your post",
-                  "Export your video, write a call to action and share a link where interested viewers can opt in.",
+                  "Publish and reply",
+                  "Choose Instagram before rendering. Turn on a keyword reply to send your guide to people who ask for it.",
                 ],
               ] as const
             ).map(([icon, title, description], i) => (
@@ -384,26 +418,6 @@ export function Landing() {
           </Link>
         </div>
       </section>
-      <section className="nb-block limit reveal" id="examples">
-        <div className="nb-line">
-          <h2>Made with Newbert</h2>
-        </div>
-        <div className="screenings">
-          {movies.map((m) => (
-            <button key={m.file} className="template" onClick={() => watch(m)}>
-              <span className="template-img">
-                <img src={artwork(m.cover)} alt="" />
-                <span>
-                  <Icon name="play" size={18} />
-                </span>
-                <time>{m.time}</time>
-              </span>
-              <strong>{m.title}</strong>
-              <small>{m.desc}</small>
-            </button>
-          ))}
-        </div>
-      </section>
       <section className="limit nb-block nb-faq">
         <h2>Before you create</h2>
         <div>
@@ -422,7 +436,7 @@ export function Landing() {
             ],
             [
               "How do I connect Instagram or LinkedIn?",
-              "Sign in and open Connect accounts. Choose your Instagram professional account or LinkedIn profile. Where delivery is enabled, approve a specific video and caption in Reels & leads. Linking your account alone never publishes anything.",
+              "Sign in and open Connect accounts. Choose your Instagram professional account or LinkedIn profile. In Create a video, approve the video and its caption for automatic posting where available. Linking your account alone never publishes anything.",
             ],
           ].map(([q, a]) => (
             <details key={q}>

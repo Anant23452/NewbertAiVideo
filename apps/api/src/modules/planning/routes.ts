@@ -329,12 +329,12 @@ export function registerPlanningRoutes(
       );
     if (
       q.language !== undefined &&
-      !["Hindi", "Hinglish"].includes(String(q.language))
+      !["English", "Hindi", "Hinglish"].includes(String(q.language))
     )
       throw new DomainError(
         422,
         "UNSUPPORTED_LANGUAGE",
-        "Choose Hindi or Hinglish.",
+        "Choose English, Hindi or Hinglish.",
       );
     return { body: await voiceCatalog() };
   });
@@ -354,9 +354,9 @@ export async function voiceCatalog() {
       ? [
           {
             catalogVoiceId: voiceId,
-            name: "Configured Hindi / Hinglish voice",
+            name: "Multilingual voice",
             provider: "elevenlabs",
-            languages: ["Hindi", "Hinglish"],
+            languages: ["English", "Hindi", "Hinglish"],
             available: true,
             commercialUse: "unknown",
             attributionRequired: true,
@@ -466,7 +466,7 @@ export async function approveCurrent(
         c.blocking &&
         (c.status === "unsupported" ||
           !c.sources.length ||
-          (d.content.brief.mode === "automatic" && c.status !== "supported") ||
+            (d.content.brief.mode === "automatic" && c.status !== "supported") ||
           (c.status !== "supported" && !reviewed.has(c.id))),
     )
   )

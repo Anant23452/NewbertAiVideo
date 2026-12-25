@@ -1,7 +1,7 @@
 import { api, ApiError } from "./api";
 export type Brief = {
   topic: string;
-  language: "Hindi" | "Hinglish";
+  language: "English" | "Hindi" | "Hinglish";
   audience: "school" | "college" | "curious";
   mode: "guided" | "automatic";
   targetSeconds?: number;

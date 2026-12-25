@@ -74,7 +74,7 @@ export function plan(topic: string, lang: string, design: string): Reel {
       "Dhalti dhoop mein dekho, shehar ki lights ek ek karke jal rahi hain.",
     ],
   };
-  const copy = fromTemplate
+  const copy = fromTemplate && lang !== "English"
     ? (hi ? translations : hinglish)[fromTemplate.id]
     : null;
   const lead = words[0].trim();
@@ -88,14 +88,14 @@ export function plan(topic: string, lang: string, design: string): Reel {
       ? detail.slice(0, 160)
       : hi
         ? "इस बारे में आपका पहला सवाल क्या है?"
-        : "Aap iske baare mein kya jaanna chahte hain?");
+        : lang === "English" ? "What would you like to know about this?" : "Aap iske baare mein kya jaanna chahte hain?");
   return {
     design,
     hook,
     story,
     action: hi
       ? "और जानकारी के लिए मैसेज करें।"
-      : "DM “INFO” to find out more.",
+      : lang === "English" ? "Save this for later." : "DM “INFO” to find out more.",
   };
 }
 export function captionFor(reel: Reel, channel: string, link: string) {
@@ -272,7 +272,7 @@ export async function recordReel(
         const mp4 = type.startsWith("video/mp4");
         const file = new File(
           parts,
-          mp4 ? "Newbert-Reel.mp4" : "Newbert-Reel.webm",
+          mp4 ? "Newbird-Reel.mp4" : "Newbird-Reel.webm",
           { type: mp4 ? "video/mp4" : "video/webm" },
         );
         if (file.size < 1000)

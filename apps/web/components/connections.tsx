@@ -93,7 +93,7 @@ function SetupSteps({
     <div className="connect-help">
       <strong>One-time app setup</strong>
       <p>
-        The Newbert owner configures this once. Everyone else signs in with
+        The Newbird owner configures this once. Everyone else signs in with
         their own account.
       </p>
       <ol>
@@ -405,7 +405,7 @@ function AccountCard({
         <p>
           {ig && setup?.unified
             ? "Continue through Meta and select one professional Instagram account. Check access for comments and private replies. Activating a rule is a separate step."
-            : def.rights} Newbert stores the access
+            : def.rights} Newbird stores the access
           token encrypted. You review every post first.
         </p>
         {row && (
@@ -552,10 +552,10 @@ export function Connections({ workspaceToken }: { workspaceToken?: string }) {
           LinkedIn.
         </span>
         {workspaceToken || csrf ? (
-          <Link href="/app/automation">Open automation →</Link>
+          <Link href="/app/automation">Create a silent Reel →</Link>
         ) : (
           <Link href="/sign-in?next=%2Fapp%2Fpublishing">
-            Sign in to Newbert →
+            Sign in to Newbird →
           </Link>
         )}
       </div>

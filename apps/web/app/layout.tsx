@@ -6,6 +6,7 @@ import "./automation.css";
 import "./responsive.css";
 import "./connections.css";
 import "./simple.css";
+import "./newbird.css";
 const geist = localFont({
   src: "../../../node_modules/next/dist/next-devtools/server/font/geist-latin.woff2",
   weight: "100 900",
@@ -13,9 +14,9 @@ const geist = localFont({
   display: "swap",
 });
 export const metadata: Metadata = {
-  title: "Newbert Social | Video & replies",
+  title: "Newbird Social Automation | Videos and Instagram DMs",
   description:
-    "Create Hindi and Hinglish videos with AI storyboards, animated captions and social templates.",
+    "Create English videos, publish Reels and automatically send a link by Instagram DM when someone comments your keyword.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

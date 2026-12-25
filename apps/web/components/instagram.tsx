@@ -222,7 +222,7 @@ export function InstagramPanel({
             <details className="instagram-disconnect">
               <summary>Disconnect this account</summary>
               <p>
-                Remove Newbert’s saved token and pause pending deliveries. To
+                Remove Newbird’s saved token and pause pending deliveries. To
                 remove the app’s permissions at Instagram too, use Instagram’s
                 Apps and websites settings.
               </p>
@@ -243,7 +243,7 @@ export function InstagramPanel({
                     );
                     setAck(false);
                     setMessage(
-                      "Instagram disconnected from Newbert. Pending deliveries remain paused.",
+                      "Instagram disconnected from Newbird. Pending deliveries remain paused.",
                     );
                   })
                 }

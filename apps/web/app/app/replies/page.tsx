@@ -84,7 +84,7 @@ export default function Page() {
   return (
     <div className="quick">
       <div className="page-heading">
-        <span className="eyebrow">NEWBERT SOCIAL · INSTAGRAM</span>
+        <span className="eyebrow">NEWBIRD SOCIAL AUTOMATION · INSTAGRAM</span>
         <h1>Comment to get a link</h1>
         <p>
           Offer a resource on your post. When someone comments your exact
@@ -142,7 +142,7 @@ export default function Page() {
           </label>
           <p className="fine">
             Use a secure public link. You can create a{" "}
-            <Link href="/app/automation">lead form</Link> to collect email
+            <Link href="/app/automation#lead-forms">lead form</Link> to collect email
             addresses with consent.
           </p>
           {!active && (

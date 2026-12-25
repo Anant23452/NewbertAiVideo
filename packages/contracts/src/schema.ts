@@ -156,6 +156,7 @@ export const contractSchema = {
         "language": {
           "type": "string",
           "enum": [
+            "English",
             "Hindi",
             "Hinglish"
           ]
@@ -276,6 +277,7 @@ export const contractSchema = {
           "items": {
             "type": "string",
             "enum": [
+              "English",
               "Hindi",
               "Hinglish"
             ]

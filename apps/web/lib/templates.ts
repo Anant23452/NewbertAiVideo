@@ -71,7 +71,7 @@ export function artwork(id: string) {
 }
 export function rememberIdea(topic: string, language: string, design: string) {
   sessionStorage.setItem(
-    "newbert-topic",
+    "newbird-idea",
     JSON.stringify({ topic: topic.trim(), language, design }),
   );
 }

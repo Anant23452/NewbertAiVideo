@@ -85,7 +85,7 @@ export function LeadManager({
     a.href = URL.createObjectURL(
       new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
     );
-    a.download = "Newbert-Leads.csv";
+    a.download = "Newbird-Leads.csv";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
@@ -165,7 +165,7 @@ export function LeadManager({
               nameOwner(e.target.value);
               formId.current = "";
             }}
-            placeholder="Newbert"
+            placeholder="Newbird"
           />
         </label>
         <label>

@@ -67,6 +67,14 @@ test("creates a private project/draft atomically; duplicate command replays and 
   assert.equal(d.statusCode, 200);
   assert.deepEqual(d.json().content.brief, brief);
 });
+test("English survives project creation and storyboard loading", async () => {
+  const english = { ...brief, language: "English" };
+  const created = await write("/api/v1/projects", { title: "Sunsets", brief: english });
+  assert.equal(created.statusCode, 201, created.body);
+  const draft = await h.call("/api/v1/projects/" + created.json().id + "/draft", "GET", undefined, a.cookie);
+  assert.equal(draft.statusCode, 200);
+  assert.deepEqual(draft.json().content.brief, english);
+});
 test("denies cross-account reads/mutations and missing/foreign CSRF", async () => {
   const p = await create();
   const path = "/api/v1/projects/" + p.json().id;

@@ -49,7 +49,7 @@ export function QuickVideo() {
   const { me } = useWorkspace(),
     csrf = me.csrfToken;
   const [topic, setTopic] = useState(""),
-    [language, setLanguage] = useState("Hinglish");
+    [language, setLanguage] = useState("English");
   const [project, setProject] = useState(""),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
@@ -72,11 +72,11 @@ export function QuickVideo() {
     live.current = true;
     try {
       const seed = JSON.parse(
-        sessionStorage.getItem("newbert-topic") || "null",
+        sessionStorage.getItem("newbird-idea") || "null",
       );
       if (seed?.topic) {
         setTopic(seed.topic);
-        setLanguage(seed.language === "Hindi" ? "Hindi" : "Hinglish");
+        setLanguage(seed.language === "Hindi" || seed.language === "Hinglish" ? seed.language : "English");
       }
     } catch {}
     return () => {
@@ -128,6 +128,12 @@ export function QuickVideo() {
     return j;
   }
   async function plan() {
+    setBusy("Checking your daily allowance.");
+    const {resources}=await api<Usage>("/api/v1/usage");
+    if(resources.some(r=>r.resource==="planning_requests" && r.remaining===0))
+      throw Error("Daily script limit reached. Try again after 05:30 IST or choose Silent Reel.");
+    if(resources.some(r=>r.resource==="generation_count" && r.remaining===0))
+      throw Error("No processing slots available. Check Projects or choose Silent Reel.");
     setBusy("Saving your idea…");
     setProject("");
     setReview(false);
@@ -248,13 +254,17 @@ export function QuickVideo() {
   return (
     <div className="quick">
       <div className="page-heading">
-        <span className="eyebrow">NEWBERT SOCIAL</span>
+        <span className="eyebrow">NEWBIRD SOCIAL AUTOMATION</span>
         <h1>Create a video</h1>
         <p>
           Start with one idea. Review the script once. We’ll handle the voice
           and video together.
         </p>
       </div>
+      <nav aria-label="Video format" className="format-switch">
+        <span aria-current="page">Narrated video</span>
+        <Link href="/app/automation" onClick={()=>{if(topic.trim())rememberIdea(topic,language,"orbit")}}>Silent Reel</Link>
+      </nav>
       <ol className="q-steps">
         {["Idea & story", "Voiceover", "Video"].map((s, i) => (
           <li className={step >= i + 1 ? "past" : ""} key={s}>
@@ -299,7 +309,7 @@ export function QuickVideo() {
                 disabled={!!busy}
                 onChange={(e) => setLanguage(e.target.value)}
               >
-                <option>Hinglish</option>
+                <option>English</option><option>Hinglish</option>
                 <option>Hindi</option>
               </select>
             </label>
@@ -328,7 +338,7 @@ export function QuickVideo() {
                 )
               }
             />
-            <a className="button" href={download || video} download="Newbert.mp4">
+            <a className="button" href={download || video} download="Newbird.mp4">
               Download MP4
             </a>
             {post.status}
@@ -397,7 +407,7 @@ export function QuickVideo() {
             {!voice && (
               <p role="alert">
                 The server needs an ElevenLabs voice. You can still render a
-                silent reel below.
+                silent Reel using the tab above.
               </p>
             )}
             <label className="checkbox-label">
@@ -456,14 +466,7 @@ export function QuickVideo() {
         </div>
       </section>
       <div className="q-links">
-        <Link
-          href="/app/automation"
-          onClick={() => {
-            if (topic.trim()) rememberIdea(topic, language, "orbit");
-          }}
-        >
-          Make a silent 12-second reel
-        </Link>
+        <Link href="/app/automation#lead-forms">Lead forms</Link>
       </div>
     </div>
   );

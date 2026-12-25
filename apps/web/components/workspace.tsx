@@ -38,7 +38,6 @@ const links = [
   ["/app/projects","projects","Projects"],
   ["/app/create","video","Create a video"],
   ["/app/replies","bolt","Comment replies"],
-  ["/app/automation","film","Reels & leads"],
   ["/app/publishing","send","Connect accounts"],
   ["/app/settings","settings","Settings"]
 ] as const;
@@ -87,7 +86,7 @@ export default function WorkspaceShell({
     setBusy(true);
     try {
       await api("/api/auth/sign-out", {}, { "X-CSRF-Token": me.csrfToken });
-      sessionStorage.removeItem("newbert-topic");
+      sessionStorage.removeItem("newbird-idea");
       setMe(null);
       setSession(null);
       location.replace("/sign-in");
@@ -144,7 +143,7 @@ export default function WorkspaceShell({
                 key={href}
                 href={href}
                 aria-current={
-                  (href === "/app" ? path === href : path.startsWith(href))
+                  (href === "/app" ? path === href : path.startsWith(href) || (href === "/app/create" && path === "/app/automation"))
                     ? "page"
                     : undefined
                 }
@@ -175,7 +174,7 @@ export default function WorkspaceShell({
               <span className="muted">
                 /{" "}
                 {links.find(([href]) =>
-                  href === "/app" ? path === href : path.startsWith(href),
+                  href === "/app" ? path === href : path.startsWith(href) || (href === "/app/create" && path === "/app/automation"),
                 )?.[2] || "Settings"}
               </span>
             </span>

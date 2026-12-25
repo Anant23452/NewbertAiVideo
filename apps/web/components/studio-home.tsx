@@ -221,7 +221,7 @@ export function StudioHome() {
   return (
     <>
       <div className="page-heading">
-        <span className="eyebrow">NEWBERT SOCIAL</span>
+        <span className="eyebrow">NEWBIRD SOCIAL AUTOMATION</span>
         <h1>What do you want to do?</h1>
       </div>
       <div className="q-doors">
@@ -240,7 +240,7 @@ export function StudioHome() {
       </div>
       <div className="q-links">
         <Link href="/app/publishing">Connect accounts</Link>
-        <Link href="/app/automation">Silent reels &amp; lead forms</Link>
+        <Link href="/app/automation#lead-forms">Lead forms</Link>
         <a href="/Newbert-Social-Setup.pdf">Learning guide (PDF)</a>
       </div>
       <div className="section-heading">
@@ -278,7 +278,7 @@ export function StudioHome() {
           </h2>
           <p>
             Start with a topic. Gemini writes the scene-by-scene narration,
-            ElevenLabs creates the voice, and Newbert renders the motion
+            ElevenLabs creates the voice, and Newbird renders the motion
             graphics.
           </p>
           <Link className="button" href="/app/create">
