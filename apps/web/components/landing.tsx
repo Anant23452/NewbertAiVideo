@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Brand, Icon } from "./brand";
 import { artwork, rememberIdea, templates } from "../lib/templates";
 import { Motion } from "./motion";
+import { useSessionStatus } from "../lib/use-session-status";
 
 const movies = [{
   title: "Why sunsets turn red", file: "/studio/Sunset-English.mp4", cover: "orbit",
@@ -39,10 +40,51 @@ function ReplyDemo(){
         <small>This demo never posts or sends a message.</small>
       </div>
     </div>
+    <ReplyCapacity />
   </section>
 }
 
-export function TopBar() {
+const privateReplyLimit = 750;
+function ReplyCapacity() {
+  const [count, setCount] = useState("1000");
+  const [used, setUsed] = useState("0");
+  const valid = /^\d{1,7}$/.test(count) && /^\d{1,3}$/.test(used) && Number(used) <= privateReplyLimit;
+  const remaining = privateReplyLimit - Number(used);
+  const fits = Math.min(remaining, Number(count));
+  const excess = Number(count) - fits;
+  return (
+    <section className="reply-capacity" aria-labelledby="capacity-title">
+      <div>
+        <h3 id="capacity-title">What if comments come in all at once?</h3>
+        <p>Meta allows up to <strong>750 private reply requests per hour</strong> per Instagram professional account, shared across posts and Reels.</p>
+        <p>Spread evenly, that’s <strong>12.5 per minute</strong> or about <strong>0.21 per second</strong> (one every 4.8 seconds). Actual speed varies. A burst can use the allowance sooner.</p>
+        <a href="https://developers.facebook.com/docs/graph-api/overview/rate-limiting/" target="_blank" rel="noopener noreferrer">Meta’s rate limits <Icon name="upRight" size={14}/></a>
+      </div>
+      <div className="budget-demo">
+        <strong>Hourly capacity estimate</strong>
+        <div className="budget-fields">
+          <label>Matching comments
+            <input inputMode="numeric" maxLength={7} value={count} onChange={e=>setCount(e.target.value)} />
+          </label>
+          <label>Requests already used
+            <input inputMode="numeric" maxLength={3} value={used} onChange={e=>setUsed(e.target.value)} />
+          </label>
+        </div>
+        <div className="budget-meter" aria-hidden="true">
+          {valid && <><i style={{width: Number(used)/privateReplyLimit*100+"%"}}/><b style={{width: fits/privateReplyLimit*100+"%"}}/></>}
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          {valid ? <><strong>{fits.toLocaleString("en-US")}</strong> fit the remaining allowance · <strong>{excess.toLocaleString("en-US")}</strong> over the limit</> :
+            "Enter whole numbers. Requests used must be between 0 and 750."}
+        </div>
+        <small>Example only. Each eligible comment can trigger one request. Delivery depends on Instagram. Newbird doesn’t automatically retry excess requests.</small>
+      </div>
+    </section>
+  );
+}
+
+export function TopBar({sessionHint}: {sessionHint: boolean}) {
+  const session = useSessionStatus(sessionHint);
   const [expanded, setExpanded] = useState(false);
   return (
     <header className="nb-bar limit">
@@ -62,10 +104,16 @@ export function TopBar() {
         <Link href="/connect">Connect accounts</Link>
       </nav>
       <div className="user-nav">
-        <Link href="/sign-in">Sign in</Link>
-        <Link href="/create-account" className="button">
-          Get started <Icon name="upRight" size={16} />
-        </Link>
+        {session === "guest" ? <>
+          <Link href="/sign-in">Sign in</Link>
+          <Link href="/create-account" className="button">
+            Get started <Icon name="upRight" size={16} />
+          </Link>
+        </> : (
+          <Link href="/app" className="button">
+            Open studio <Icon name="upRight" size={16} />
+          </Link>
+        )}
         <button
           className="nb-menu"
           onClick={() => setExpanded(!expanded)}
@@ -125,7 +173,7 @@ function Player({
 }
 const hints = [templates[0].topic, templates[4].topic, templates[1].topic];
 
-export function Landing() {
+export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
   const [film, watch] = useState<(typeof movies)[number] | null>(null);
   const [topic, setTopic] = useState(""),
     [language, setLang] = useState("English");
@@ -158,7 +206,7 @@ export function Landing() {
   return (
     <div className="landing">
       <div className="nb-sky">
-        <TopBar />
+        <TopBar sessionHint={sessionHint} />
         <main className="nb-hero limit">
           <div className="nb-intro">
             <div className="nb-kicker">

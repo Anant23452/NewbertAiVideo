@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Brand } from "./brand";
+import { useSessionStatus } from "../lib/use-session-status";
 import { api, ApiError, safeNext, waitForAuthService } from "../lib/api";
 type Mode =
   | "sign-in"
@@ -10,7 +11,13 @@ type Mode =
   | "check-email"
   | "verify-email"
   | "reset-password";
-export default function Auth({ mode }: { mode: Mode }) {
+export default function Auth({ mode, sessionHint = false }: { mode: Mode; sessionHint?: boolean }) {
+  const status = useSessionStatus(sessionHint, mode === "sign-in" && sessionHint);
+  useEffect(() => {
+    if (status === "member") {
+      location.replace(safeNext(new URLSearchParams(location.search).get("next")));
+    }
+  }, [status]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -26,6 +33,9 @@ export default function Auth({ mode }: { mode: Mode }) {
     setVerificationError(q.has("error"));
     setRecovery(q.get("kind") === "reset");
   }, []);
+  if (status === "checking" || status === "member") {
+    return <main className="state-screen"><Brand /><p role="status">Checking your session…</p></main>;
+  }
   const titles: Record<Mode, string> = {
     "sign-in": "Welcome back.",
     "create-account": "A space for your ideas.",

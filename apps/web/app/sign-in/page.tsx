@@ -1,4 +1,5 @@
 import Auth from "../../components/auth";
-export default function Page() {
-  return <Auth mode="sign-in" />;
+import { hasSessionCookie } from "../../lib/session-cookie";
+export default async function Page() {
+  return <Auth mode="sign-in" sessionHint={await hasSessionCookie()} />;
 }
