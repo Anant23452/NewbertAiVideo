@@ -47,8 +47,8 @@ export function TopBar() {
       >
         <Link href="/#templates">Templates</Link>
         <Link href="/#how">How it works</Link>
-        <Link href="/automation">
-          Automation
+        <Link href="/app/replies">
+          Comment replies
           <Icon name="bolt" size={15} />
         </Link>
         <Link href="/connect">Connect accounts</Link>
@@ -127,7 +127,7 @@ export function Landing() {
   const router = useRouter();
   function start(design: string, idea: string) {
     rememberIdea(idea, language, design);
-    router.push("/automation");
+    router.push("/app/create");
   }
   function slide(direction: number) {
     const el = rail.current!;
@@ -152,7 +152,7 @@ export function Landing() {
         <main className="nb-hero limit">
           <div className="nb-intro">
             <div className="nb-kicker">
-              <Icon name="spark" size={17} /> AI video studio
+              <Icon name="spark" size={17} /> Newbert Social
             </div>
             <h1>
               Turn ideas into
@@ -160,8 +160,7 @@ export function Landing() {
               <em>stunning videos.</em>
             </h1>
             <p>
-              Go from a simple prompt to a short video with AI scripts, Hindi or
-              Hinglish voiceovers, and animated captions.
+              Create narrated Hindi or Hinglish videos. Send a private link when someone comments your keyword on Instagram.
             </p>
             <form
               className="idea-box"
@@ -380,8 +379,8 @@ export function Landing() {
               </article>
             ))}
           </div>
-          <Link href="/automation" className="button">
-            Open automation <Icon name="arrow" size={18} />
+          <Link href="/app/replies" className="button">
+            Set up comment replies <Icon name="arrow" size={18} />
           </Link>
         </div>
       </section>
@@ -411,7 +410,7 @@ export function Landing() {
           {[
             [
               "Can I make a video without signing in?",
-              "Yes. Automation turns a short brief into a silent vertical video on your device. For AI storyboards, voice generation and private project history, sign in to the studio.",
+              "Sign in first to make videos, export reels or set up comment replies. Visitors can watch the examples and open shared signup forms.",
             ],
             [
               "What does the AI studio generate?",
@@ -423,7 +422,7 @@ export function Landing() {
             ],
             [
               "How do I connect Instagram or LinkedIn?",
-              "Open Connect accounts and choose your Instagram professional account or LinkedIn profile. Where delivery is enabled, approve a specific video and caption in Automation. Linking your account alone never publishes anything.",
+              "Sign in and open Connect accounts. Choose your Instagram professional account or LinkedIn profile. Where delivery is enabled, approve a specific video and caption in Reels & leads. Linking your account alone never publishes anything.",
             ],
           ].map(([q, a]) => (
             <details key={q}>
@@ -438,9 +437,9 @@ export function Landing() {
       </section>
       <footer className="limit nb-bottom">
         <Brand />
-        <a href="/Newbert-Studio-Guide.html">Studio guide</a>
+        <a href="/Newbert-Social-Setup.pdf">Studio guide</a>
         <Link href="/connect">Connect accounts</Link>
-        <Link href="/automation">Automation</Link>
+        <Link href="/app/replies">Comment replies</Link>
         <Link href="/app">
           Open studio <Icon name="upRight" size={15} />
         </Link>

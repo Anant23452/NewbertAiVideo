@@ -1,3 +1,4 @@
+import { registerReplies } from "./modules/instagram/replies.js";
 import { registerInstagramRoutes } from "./modules/instagram/routes.js";
 import { registerLinkedIn } from "./modules/linkedin/routes.js";
 import type { LinkedInClient } from "./modules/linkedin/provider.js";
@@ -24,6 +25,7 @@ export function buildApi(
     media?: MediaStore;
     instagramProvider?: InstagramProvider;
     linkedinProvider?: LinkedInClient;
+    replyRequest?: typeof fetch;
   } = {},
 ) {
   const media = options.identity
@@ -82,6 +84,12 @@ export function buildApi(
   });
   if (options.identity && options.database) {
     registerIdentityRoutes(app, options.database, options.identity);
+    registerReplies(
+      app,
+      options.database,
+      options.identity,
+      options.replyRequest,
+    );
     registerSocialRoutes(app, options.database, options.identity);
     registerLinkedIn(
       app,

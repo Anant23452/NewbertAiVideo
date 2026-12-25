@@ -1,13 +1,2 @@
-import { TopBar } from "../../components/landing";
-import { Connections } from "../../components/connections";
-
-export default function Page() {
-  return (
-    <div className="connect-page">
-      <TopBar />
-      <main className="limit">
-        <Connections />
-      </main>
-    </div>
-  );
-}
+import { redirect } from "next/navigation";
+export default function Page(){redirect("/app/publishing")}

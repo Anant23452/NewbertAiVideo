@@ -312,9 +312,20 @@ export function sceneOps(
   }
   for (const op of ops) {
     if (op.type === "text") {
-      const lines = wrapText(op.text!, op.w, op.size!, op.maxLines ?? 3);
-      if (lines.length * op.size! * 1.4 > op.h + 3)
-        throw new Error("TEXT_OUTSIDE_SAFE_AREA");
+      // Fit generated labels before speech is purchased. Preserve every word
+      // and reject text that cannot fit at a readable size.
+      const minimum = op.size === 24 ? 16 : op.size === 44 ? 28 : op.size!;
+      for (;;) {
+        try {
+          const lines = wrapText(op.text!, op.w, op.size!, op.maxLines ?? 3);
+          if (lines.length * op.size! * 1.4 > op.h + 3)
+            throw new Error("TEXT_OUTSIDE_SAFE_AREA");
+          break;
+        } catch (error) {
+          if (op.size! <= minimum) throw error;
+          op.size = op.size! - 1;
+        }
+      }
     }
     if (op.start < scene.start || op.end > scene.end || op.start > op.end)
       throw new Error("INVALID_VISUAL_TIMING");

@@ -1,7 +1,7 @@
 // npm run build:api, then node tests/social/workflow.mjs with local PostgreSQL running.
 // Only fixture credentials are used. Never contact the real publishing or AI services.
 import assert from "node:assert/strict";
-import { randomUUID, randomBytes } from "node:crypto";
+import { randomUUID, randomBytes, createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
 import pg from "pg";
@@ -27,6 +27,7 @@ import {
   sealToken,
   tokenContext,
   IG_SCOPES,
+  REPLY_SCOPES,
 } from "../../dist/apps/api/src/modules/instagram/config.js";
 import { LocalMediaStore } from "../../dist/packages/database/src/media.js";
 import {
@@ -62,6 +63,8 @@ Object.assign(process.env, {
   INSTAGRAM_APP_SECRET: "fixture",
   INSTAGRAM_MEDIA_ORIGIN: origin,
   INSTAGRAM_PUBLISH_ENABLED: "true",
+  INSTAGRAM_REPLIES_ENABLED: "true",
+  INSTAGRAM_WEBHOOK_VERIFY_TOKEN: randomBytes(32).toString("hex"),
   INSTAGRAM_REDIRECT_URI: origin + "/api/v1/instagram/callback",
   LINKEDIN_CLIENT_ID: "mockclient",
   LINKEDIN_CLIENT_SECRET: randomBytes(30).toString("hex"),
@@ -159,7 +162,16 @@ try {
       headers: { "x-restli-id": "urn:li:share:123" },
     });
   });
+  const replies = [];
   app = buildApi({
+    replyRequest: async (url, init) => {
+      assert.equal(init.headers.Authorization, "Bearer test-only");
+      if (url.includes("subscribed_apps"))
+        return Response.json({ success: true });
+      assert.match(url, /17840001\/messages$/);
+      replies.push(JSON.parse(init.body));
+      return Response.json({ message_id: "111" });
+    },
     identity: { config, pool: auth, service },
     database: runtime,
     media: new LocalMediaStore(".local/social-fixtures"),
@@ -276,7 +288,7 @@ try {
   await withWorkspace(runtime, a.ws, async (c) => {
     await c.query(
       "INSERT INTO newbert.instagram_connections(id,workspace_id,remote_account_id,display_name,status,secret_ref,granted_scopes,expires_at) VALUES($1,$2,'17840001','fixture','active',$3,$4,now()+interval '1 day')",
-      [connectionId, a.ws, ref, IG_SCOPES],
+      [connectionId, a.ws, ref, [...IG_SCOPES, ...REPLY_SCOPES]],
     );
     await c.query(
       "INSERT INTO newbert.instagram_secrets(id,workspace_id,connection_id,envelope) VALUES($1,$2,$3,$4)",
@@ -289,6 +301,72 @@ try {
     );
   });
   const video = await readFile("apps/web/public/studio/Chasing-Light.mp4");
+  const ep = "/api/v1/instagram/comment-rule",
+    hook = "/api/v1/instagram/comments";
+  const rule = {
+    keyword: "GUIDE",
+    message: "Your notes",
+    link: "https://example.com/notes",
+    confirmAccount: "fixture",
+    action: "activate",
+  };
+  ok((await call(ep)).statusCode === 401, "anonymous users cannot read rules");
+  ok(
+    (await call(ep, "POST", { ...rule, link: "javascript:void(0)" }, a))
+      .statusCode === 422,
+    "reject unsafe link",
+  );
+  ok(
+    (await call(ep, "POST", rule, b)).statusCode === 409,
+    "cannot activate another user's account",
+  );
+  const activated = await call(ep, "POST", rule, a);
+  ok(activated.json().enabled === true, "owner activates with account consent");
+  ok(
+    !(await call(ep, "GET", undefined, b)).json().rule,
+    "isolated reply settings",
+  );
+  function event(text, id = "12345", signed = true) {
+    const body = JSON.stringify({
+      object: "instagram",
+      entry: [
+        {
+          id: "17840001",
+          time: Math.floor(Date.now() / 1000),
+          changes: [
+            {
+              field: "comments",
+              value: { id, from: { id: "27788" }, media: { id: "1234" }, text },
+            },
+          ],
+        },
+      ],
+    });
+    const sig = createHmac("sha256", signed ? cfg.appSecret : "wrong")
+      .update(body)
+      .digest("hex");
+    return call(hook, "POST", body, null, {
+      "content-type": "application/json",
+      "x-hub-signature-256": "sha256=" + sig,
+    });
+  }
+  ok(
+    (await event("GUIDE", "12345", false)).statusCode === 403,
+    "forged webhook rejected",
+  );
+  await event("send my guide");
+  ok(!replies.length, "only exact keyword qualifies");
+  const events = await Promise.all([event(" Guide "), event("GUIDE")]);
+  assert.equal(events[0].statusCode, 200, events[0].body);
+  ok(
+    replies.length === 1 &&
+      replies[0].recipient.comment_id === "12345" &&
+      replies[0].message.text === "Your notes\nhttps://example.com/notes",
+    "parallel deliveries send one private link",
+  );
+  await call(ep, "POST", { action: "pause" }, a);
+  await event("GUIDE", "12399");
+  ok(replies.length === 1, "pause prevents sending");
   const reel = {
     connectionId,
     revision: "1",

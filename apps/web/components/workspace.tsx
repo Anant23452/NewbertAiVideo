@@ -37,7 +37,8 @@ const links = [
   ["/app", "home", "Overview"],
   ["/app/projects","projects","Projects"],
   ["/app/create","video","Create a video"],
-  ["/app/automation","bolt","Automation"],
+  ["/app/replies","bolt","Comment replies"],
+  ["/app/automation","film","Reels & leads"],
   ["/app/publishing","send","Connect accounts"],
   ["/app/settings","settings","Settings"]
 ] as const;

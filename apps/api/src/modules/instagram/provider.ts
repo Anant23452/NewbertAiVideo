@@ -1,4 +1,4 @@
-import { IG_SCOPES, type InstagramConfig } from "./config.js";
+import { IG_SCOPES, REPLY_SCOPES, type InstagramConfig } from "./config.js";
 export class InstagramError extends Error {
   constructor(public code: string) {
     super(code);
@@ -134,7 +134,7 @@ export async function exchangeCode(
     ...result,
     remoteAccountId: id,
     displayName: profile.username,
-    scopes: IG_SCOPES.slice(),
+    scopes: [...IG_SCOPES,...REPLY_SCOPES.filter(s=>granted.includes(s))],
   };
 }
 export async function refreshToken(

@@ -220,27 +220,29 @@ export function StudioHome() {
   }, [status]);
   return (
     <>
-      <div className="page-heading heading-with-action">
-        <div>
-          <span className="eyebrow">YOUR PERSONAL STUDIO</span>
-          <h1>Your video studio</h1>
-          <p className="muted">
-            Play your finished videos, continue editing or prepare a social campaign.</p>
-        </div>
-        <Link className="button" href="/app/create">
-          ＋ New project
+      <div className="page-heading">
+        <span className="eyebrow">NEWBERT SOCIAL</span>
+        <h1>What do you want to do?</h1>
+      </div>
+      <div className="q-doors">
+        <Link href="/app/create">
+          <span>01 / CREATE</span>
+          <h2>Make an AI video</h2>
+          <p>Enter your idea, check the script and get a narrated MP4.</p>
+          <strong>Create video →</strong>
+        </Link>
+        <Link href="/app/replies">
+          <span>02 / REPLY</span>
+          <h2>Send a link on Instagram</h2>
+          <p>Choose a keyword like GUIDE and preview the private reply.</p>
+          <strong>Set up replies →</strong>
         </Link>
       </div>
-      <Link className="automation-banner" href="/app/automation"><strong>Social automation</strong><span>Turn a brief into a reel, caption and lead link →</span></Link>
-      <section
-        className="panel studio-steps"
-        aria-label="Simple video workflow"
-      >
-        <span>1 · Enter a topic</span>
-        <span>2 · Review Gemini’s storyboard</span>
-        <span>3 · Generate voice & video</span>
-        <span>4 · Watch it here</span>
-      </section>
+      <div className="q-links">
+        <Link href="/app/publishing">Connect accounts</Link>
+        <Link href="/app/automation">Silent reels &amp; lead forms</Link>
+        <a href="/Newbert-Social-Setup.pdf">Learning guide (PDF)</a>
+      </div>
       <div className="section-heading">
         <h2>Your projects</h2>
         <div className="actions">
@@ -307,7 +309,8 @@ export function StudioHome() {
                 <HomeVideo project={p} />
               ) : (
                 <p className="muted">
-                  Open this project to generate or review its storyboard, then create the voice and video.
+                  Open this project to generate or review its storyboard, then
+                  create the voice and video.
                 </p>
               )}
               <div className="actions">

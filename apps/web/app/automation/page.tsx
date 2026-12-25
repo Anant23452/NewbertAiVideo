@@ -1,12 +1,2 @@
-import { TopBar } from "../../components/landing";
-import { Automation } from "../../components/automation";
-export default function Page() {
-  return (
-    <div className="campaign-page">
-      <TopBar />
-      <main className="limit">
-        <Automation />
-      </main>
-    </div>
-  );
-}
+import { redirect } from "next/navigation";
+export default function Page(){redirect("/app/automation")}

@@ -234,7 +234,7 @@ export function Automation({ csrf }: { csrf?: string }) {
             topic: topic.trim(),
             language: lang,
             audience: "curious",
-            mode: "automatic",
+            mode: "guided",
           },
           style: { preset: "standard" },
         },
@@ -311,7 +311,7 @@ export function Automation({ csrf }: { csrf?: string }) {
         <span className="nb-kicker">
           <Icon name="bolt" size={16} /> Social automation
         </span>
-        <h1>Create a campaign</h1>
+        <h1>Reels &amp; leads</h1><p>This editor exports a silent template. <Link href="/app/create">Create a narrated AI video instead</Link></p>
         <p>
           Shape three scenes, render a vertical video and prepare a post for
           your audience.

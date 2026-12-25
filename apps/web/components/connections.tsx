@@ -30,7 +30,7 @@ const details = {
       "Publish vertical Reels to your feed and invite viewers to the signup link in your bio.",
     portal: "https://developers.facebook.com/apps/",
     developer: "Meta for Developers",
-    rights: "Read your professional profile and publish approved Reels.",
+    rights: "Read your professional profile and publish approved Reels. If comment replies are configured, also manage comments and messages for keyword replies.",
     host: "https://www.instagram.com",
     path: "/oauth/authorize",
   },
@@ -515,7 +515,7 @@ export function Connections({ workspaceToken }: { workspaceToken?: string }) {
         <span className="nb-kicker">
           <Icon name="bolt" size={16} /> Social automation
         </span>
-        <h1>Connect your accounts</h1>
+        <h1>Connect your accounts</h1><div className="q-links"><Link href="/app/replies">Instagram comment replies</Link><a href="/Newbert-Social-Setup.pdf">Setup guide (PDF)</a></div>
         <p>
           Choose where to share your videos. You approve each post before it
           goes live.

@@ -11,7 +11,7 @@ import { DomainError, hash, match, tag } from "../projects/core.js";
 import { problem } from "../projects/routes.js";
 import { socialConfig } from "../social/delivery.js";
 import {
-  IG_SCOPES,
+  requestedScopes,
   instagramConfig,
   sealToken,
   openToken,
@@ -154,7 +154,7 @@ export function registerInstagramRoutes(
           setup: {
             configured: cfg.configured,
             missing: cfg.missing,
-            requiredScopes: IG_SCOPES,
+            requiredScopes: requestedScopes(),
             professionalAccountRequired: true,
               publishingAvailable: socialConfig(identity.config.origin).enabled,
           },
@@ -249,7 +249,7 @@ export function registerInstagramRoutes(
           client_id: cfg.appId,
           redirect_uri: cfg.redirect,
           response_type: "code",
-          scope: IG_SCOPES.join(","),
+          scope: requestedScopes().join(","),
           state,
           enable_fb_login: "false",
           force_reauth: "true",

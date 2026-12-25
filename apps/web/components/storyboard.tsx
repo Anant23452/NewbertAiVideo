@@ -448,7 +448,8 @@ export function Storyboard({ projectId }: { projectId: string }) {
                   }
                 >
                   <option value="black_glow">Black glow</option>
-                  <option value="standard">Standard</option><option value="dark_light">Dark & light scenes</option>
+                  <option value="standard">Standard</option>
+                  <option value="dark_light">Dark & light scenes</option>
                 </select>
               </label>
               <label>
@@ -628,7 +629,8 @@ export function Storyboard({ projectId }: { projectId: string }) {
                   checked={terms}
                   onChange={(e) => setTerms(e.target.checked)}
                 />
-                I reviewed the storyboard and provider usage terms.
+                I reviewed the storyboard and provider usage terms. Approval
+                uses guided review when facts need confirmation.
               </label>
               <button
                 className="full"
@@ -637,6 +639,48 @@ export function Storyboard({ projectId }: { projectId: string }) {
                 }
                 onClick={() =>
                   void act(async () => {
+                    const needsReview = evidence.claims.some(
+                      (c: any) => c.blocking && c.status !== "supported",
+                    );
+                    if (
+                      evidence.claims.some(
+                        (c: any) => c.blocking && c.status === "unsupported",
+                      )
+                    )
+                      throw Error(
+                        "A claim lacks a source. Generate a fresh evidence plan.",
+                      );
+                    if (
+                      evidence.claims.some(
+                        (c: any) =>
+                          c.blocking &&
+                          c.status !== "supported" &&
+                          !reviewed.includes(c.id),
+                      )
+                    )
+                      throw Error(
+                        "Review factual source support before approval.",
+                      );
+                    let revision = saved;
+                    if (
+                      needsReview &&
+                      saved.content.brief.mode === "automatic"
+                    ) {
+                      revision = await mutate<Draft>(
+                        prefix + "/draft",
+                        {
+                          content: {
+                            ...saved.content,
+                            brief: { ...saved.content.brief, mode: "guided" },
+                          },
+                        },
+                        me.csrfToken,
+                        draftTag(saved),
+                        "PATCH",
+                      );
+                      setSaved({ ...saved, ...revision });
+                      setContent(revision.content);
+                    }
                     await mutate(
                       prefix + "/storyboard/approve",
                       {
@@ -644,7 +688,7 @@ export function Storyboard({ projectId }: { projectId: string }) {
                         acknowledgedVoiceTerms: terms,
                       },
                       me.csrfToken,
-                      draftTag(saved),
+                      draftTag(revision),
                     );
                     await load();
                     setNotice(

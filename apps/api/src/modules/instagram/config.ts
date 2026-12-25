@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { hash } from "../projects/core.js";
+export const REPLY_SCOPES=["instagram_business_manage_comments","instagram_business_manage_messages"];
+export const requestedScopes=()=>process.env.INSTAGRAM_REPLIES_ENABLED==="true"?[...IG_SCOPES,...REPLY_SCOPES]:IG_SCOPES;
 export const IG_SCOPES = [
   "instagram_business_basic",
   "instagram_business_content_publish",

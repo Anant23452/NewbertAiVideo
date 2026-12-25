@@ -1,4 +1,2 @@
-import { CreateProject } from "../../../components/projects";
-export default function Page() {
-  return <CreateProject />;
-}
+import { QuickVideo } from "../../../components/quick-video";
+export default function Page(){return <QuickVideo/>}

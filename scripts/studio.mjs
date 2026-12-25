@@ -32,7 +32,7 @@ function run(args) {
     stdio: "inherit",
     windowsHide: true,
   });
-  if (result.status !== 0)
+  if (result.error || result.signal || result.status !== 0)
     throw Error("Setup stopped at " + args[0] + ". Check the message above.");
 }
 let stopping = false;
@@ -111,7 +111,20 @@ try {
       }
       if (stopping || !(await check(dbPort)))
         throw Error("Local PostgreSQL did not become available.");
-      await delay(1200);
+    }
+    // PostgreSQL listens during crash recovery, before accepting SQL.
+    const { default: pg } = await import("pg");
+    const target = process.env.RUNTIME_DATABASE_URL || config.RUNTIME_DATABASE_URL;
+    if (target) {
+      for (let attempt = 0; ; attempt++) {
+        const probe = new pg.Client({connectionString:target,connectionTimeoutMillis:2500});
+        try { await probe.connect(); await probe.query("SELECT 1"); break; }
+        catch (error) {
+          if (stopping || attempt >= 100 || !["57P03","ECONNREFUSED"].includes(error.code))
+            throw Error("Local database not ready. Check the PostgreSQL service and credentials.");
+          await delay(1000);
+        } finally { await probe.end().catch(()=>{}); }
+      }
     }
     run(["scripts/db/cli.mjs", "up"]);
     if (!config.AUTH_DATABASE_URL || !config.BETTER_AUTH_SECRET)

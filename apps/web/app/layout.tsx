@@ -5,6 +5,7 @@ import "./studio.css";
 import "./automation.css";
 import "./responsive.css";
 import "./connections.css";
+import "./simple.css";
 const geist = localFont({
   src: "../../../node_modules/next/dist/next-devtools/server/font/geist-latin.woff2",
   weight: "100 900",
@@ -12,7 +13,7 @@ const geist = localFont({
   display: "swap",
 });
 export const metadata: Metadata = {
-  title: "Newbert | AI Video Studio",
+  title: "Newbert Social | Video & replies",
   description:
     "Create Hindi and Hinglish videos with AI storyboards, animated captions and social templates.",
 };
