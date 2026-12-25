@@ -15,7 +15,6 @@ import {
   instagramConfig,
   openToken,
   tokenContext,
-  REPLY_SCOPES,
 } from "./config.js";
 const endpoint = "/api/v1/instagram/comment-rule",
   hook = "/api/v1/instagram/comments";
@@ -87,8 +86,8 @@ export function registerReplies(
   const account = async (c: PoolClient) =>
     (
       await c.query(
-        "SELECT id,remote_account_id,secret_ref,display_name FROM newbert.instagram_connections WHERE status='active' AND expires_at>now() AND granted_scopes @> $1::text[] FOR SHARE",
-        [REPLY_SCOPES],
+        "SELECT id,remote_account_id,secret_ref,display_name FROM newbert.instagram_connections WHERE status='active' AND (expires_at>now() OR (expires_at IS NULL AND 'instagram_basic'=ANY(granted_scopes))) AND granted_scopes @> $1::text[] FOR SHARE",
+        [cfg.replyScopes],
       )
     ).rows[0];
   async function token(c: PoolClient, w: string, row: any) {
@@ -107,7 +106,7 @@ export function registerReplies(
   async function graph(id: string, path: string, t: string, body: object) {
     if (!/^\d+$/.test(id)) throw Error("Bad account");
     const res = await request(
-      "https://graph.instagram.com/" + cfg.version + "/" + id + "/" + path,
+      cfg.graphOrigin + "/" + cfg.version + "/" + id + "/" + path,
       {
         method: "POST",
         redirect: "error",

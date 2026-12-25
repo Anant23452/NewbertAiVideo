@@ -7,8 +7,17 @@ import { Icon } from "./brand";
 
 const channels = ["instagram", "linkedin"] as const;
 type Channel = (typeof channels)[number];
+export function validInstagramLogin(target: URL, unified=false) {
+  if (target.username || target.password || target.hash) return false;
+  return unified
+    ? target.origin === "https://www.facebook.com" &&
+      /^\/v\d{2}\.0\/dialog\/oauth$/.test(target.pathname) &&
+      /^\d{5,40}$/.test(target.searchParams.get("config_id") || "")
+    : target.origin === "https://www.instagram.com" && target.pathname === "/oauth/authorize";
+}
 type Setup = {
   configured: boolean;
+  unified?: boolean;
   publishingAvailable: boolean;
   missing?: string[];
 };
@@ -19,7 +28,7 @@ type State = {
     revision: string | number;
     status: string;
     displayName: string;
-    expiresAt: string;
+    expiresAt: string | null;
   };
 };
 const details = {
@@ -27,7 +36,7 @@ const details = {
     title: "Instagram",
     type: "Business or Creator",
     feature:
-      "Publish vertical Reels to your feed and invite viewers to the signup link in your bio.",
+      "Set up keyword replies for comments, or publish approved Reels when available.",
     portal: "https://developers.facebook.com/apps/",
     developer: "Meta for Developers",
     rights: "Read your professional profile and publish approved Reels. If comment replies are configured, also manage comments and messages for keyword replies.",
@@ -94,12 +103,12 @@ function SetupSteps({
           </a>
           .{" "}
           {ig
-            ? "Complete developer verification if asked. Choose the Newbert app or create one and set up Instagram API with Instagram Login."
+            ? "Choose Manage messaging & content on Instagram. For Unified Login, create a General configuration with a system-user token, Never expiry and Instagram as the only asset."
             : "Choose the Newbert app or create one. If prompted, verify the associated company Page with its administrator."}
         </li>
         <li>
           {ig
-            ? "In Instagram business login settings, register this exact redirect URL."
+            ? "For comment replies select instagram_basic, instagram_manage_comments and instagram_manage_messages. Register this exact login redirect URL."
             : "Enable Sign In with LinkedIn using OpenID Connect and Share on LinkedIn. Add this URL under Auth."}
         </li>
       </ol>
@@ -127,7 +136,7 @@ function SetupSteps({
       )}
       <p>
         {ig
-          ? "Add the professional account as a tester if needed and accept its invitation. Configure the Instagram app credentials and media origin on the API server."
+          ? "Store the Meta App ID, secret, API version and INSTAGRAM_LOGIN_CONFIG_ID on the server. Select one professional account during login. Older Instagram Login apps omit the configuration ID and use their Instagram credentials."
           : "Configure the client ID, client secret and supported API version on the API server."}{" "}
         Keep secrets in the host’s secure environment settings.
       </p>
@@ -195,6 +204,8 @@ function AccountCard({
           say(def.title + " connected. You can now prepare a post.");
         else if (result === "cancelled")
           say("Sign-in cancelled. No new account was connected.");
+        else if (result === "instagram_select_one")
+          fail("Select exactly one professional Instagram account in Meta and try again.");
         else if (result)
           fail(
             "Sign-in could not be completed. Start again in this tab and approve the requested permissions.",
@@ -240,10 +251,8 @@ function AccountCard({
     );
     const target = new URL(authorizationUrl);
     if (
-      target.origin !== def.host ||
-      target.pathname !== def.path ||
-      target.username ||
-      target.password
+      ig ? !validInstagramLogin(target,setup?.unified)
+         : target.origin !== def.host || target.pathname !== def.path || target.username || target.password
     )
       throw Error("Unexpected sign-in destination.");
     location.assign(target.href);
@@ -298,8 +307,9 @@ function AccountCard({
             {row.displayName}
           </strong>
           <p>
-            {active ? "Access expires" : "Access expired or changed"} ·{" "}
-            {new Date(row.expiresAt).toLocaleDateString("en-IN")}
+            {!active ? "Reconnect to renew access" : row.expiresAt
+              ? "Access expires " + new Date(row.expiresAt).toLocaleDateString("en-IN")
+              : "Business access · no scheduled expiry"}
           </p>
         </div>
       )}
@@ -307,7 +317,7 @@ function AccountCard({
         <p className="net-info">
           {setup?.publishingAvailable
             ? "Delivery enabled after you approve a post."
-            : "Connected for profile access. Publishing is still disabled on this server."}
+            : "Publishing is off. Manage comment replies separately."}
         </p>
       )}
       {notice && (
@@ -393,7 +403,9 @@ function AccountCard({
           {def.title}
         </h2>
         <p>
-          {def.rights} Sign in on {def.title} itself. Newbert stores the access
+          {ig && setup?.unified
+            ? "Continue through Meta and select one professional Instagram account. Check access for comments and private replies. Activating a rule is a separate step."
+            : def.rights} Newbert stores the access
           token encrypted. You review every post first.
         </p>
         {row && (
@@ -412,7 +424,7 @@ function AccountCard({
               void act(authorize);
             }}
           >
-            Continue to {def.title} <Icon name="upRight" size={16} />
+            Continue to {ig && setup?.unified ? "Meta" : def.title} <Icon name="upRight" size={16} />
           </button>
         ) : (
           <p>The app configuration is incomplete.</p>

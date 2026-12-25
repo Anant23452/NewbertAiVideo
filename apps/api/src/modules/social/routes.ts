@@ -74,7 +74,7 @@ export function registerSocialRoutes(
       );
       const connection = (
         await c.query(
-          "SELECT id,display_name,revision FROM newbert.instagram_connections WHERE status='active' AND expires_at>now()",
+          "SELECT id,display_name,revision FROM newbert.instagram_connections WHERE status='active' AND (expires_at>now() OR (expires_at IS NULL AND 'instagram_basic'=ANY(granted_scopes))) AND granted_scopes @> $1::text[]", [cfg.publishScopes],
         )
       ).rows[0];
       return {
@@ -254,7 +254,7 @@ export function registerSocialRoutes(
           "INVALID_MP4",
           "Choose a Newbert H.264 MP4 smaller than 3 MB.",
         );
-      if (!(await active(c, b.connectionId, b.revision)))
+      if (!(await active(c, b.connectionId, b.revision, cfg)))
         return problem(
           reply,
           r,

@@ -5,7 +5,6 @@ import {
   instagramConfig,
   openToken,
   tokenContext,
-  IG_SCOPES,
 } from "../instagram/config.js";
 
 type Kind = "join" | "media";
@@ -63,11 +62,11 @@ export function socialConfig(origin: string, env = process.env) {
   };
 }
 type SocialConfig = ReturnType<typeof socialConfig>;
-export async function active(c: PoolClient, cid: string, revision: string) {
+export async function active(c: PoolClient, cid: string, revision: string, cfg: SocialConfig) {
   return (
     await c.query(
-      "SELECT id,remote_account_id,secret_ref,revision FROM newbert.instagram_connections WHERE id=$1 AND revision=$2 AND status='active' AND expires_at>now() AND granted_scopes @> $3::text[] FOR SHARE",
-      [cid, revision, IG_SCOPES],
+      "SELECT id,remote_account_id,secret_ref,revision FROM newbert.instagram_connections WHERE id=$1 AND revision=$2 AND status='active' AND (expires_at>now() OR (expires_at IS NULL AND 'instagram_basic'=ANY(granted_scopes))) AND granted_scopes @> $3::text[] FOR SHARE",
+      [cid, revision, cfg.publishScopes],
     )
   ).rows[0];
 }
@@ -88,7 +87,7 @@ export async function graph(
         ? "/media_publish"
         : "?fields=status_code";
   const result = await fetcher(
-    "https://graph.instagram.com/" + cfg.version + "/" + id + path,
+    cfg.graphOrigin + "/" + cfg.version + "/" + id + path,
     {
       method: step === "status" ? "GET" : "POST",
       headers: { Authorization: "Bearer " + token },
@@ -166,7 +165,7 @@ export async function advance(
       const user =
         cfg.enabled &&
         !row.expired &&
-        (await active(c, row.connection_id, row.connection_revision));
+        (await active(c, row.connection_id, row.connection_revision, cfg));
       const saved =
         user &&
         (

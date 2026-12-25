@@ -11,7 +11,6 @@ import { DomainError, hash, match, tag } from "../projects/core.js";
 import { problem } from "../projects/routes.js";
 import { socialConfig } from "../social/delivery.js";
 import {
-  requestedScopes,
   instagramConfig,
   sealToken,
   openToken,
@@ -71,7 +70,7 @@ async function pause(c: PoolClient, id: string, reason: string) {
 async function expire(c: PoolClient, row: any) {
   if (
     row?.status === "active" &&
-    (!row.expires_at || new Date(row.expires_at).getTime() <= Date.now())
+    (row.expires_at ? new Date(row.expires_at).getTime() <= Date.now() : !row.granted_scopes.includes("instagram_basic"))
   ) {
     row = (
       await c.query(
@@ -154,7 +153,7 @@ export function registerInstagramRoutes(
           setup: {
             configured: cfg.configured,
             missing: cfg.missing,
-            requiredScopes: requestedScopes(),
+            requiredScopes: cfg.required, unified: cfg.unified,
             professionalAccountRequired: true,
               publishingAvailable: socialConfig(identity.config.origin).enabled,
           },
@@ -244,15 +243,16 @@ export function registerInstagramRoutes(
             return result.expires_at;
           },
         );
-        const url = new URL("https://www.instagram.com/oauth/authorize");
+        const url = new URL(cfg.unified
+          ? "https://www.facebook.com/" + cfg.version + "/dialog/oauth"
+          : "https://www.instagram.com/oauth/authorize");
         url.search = new URLSearchParams({
           client_id: cfg.appId,
           redirect_uri: cfg.redirect,
           response_type: "code",
-          scope: requestedScopes().join(","),
           state,
-          enable_fb_login: "false",
-          force_reauth: "true",
+          ...(cfg.unified ? {config_id:cfg.loginConfigId} :
+            {scope:cfg.required.join(","),enable_fb_login:"false",force_reauth:"true"}),
         }).toString();
         return { authorizationUrl: url.href, expiresAt };
       } catch (e) {
@@ -433,6 +433,8 @@ export function registerInstagramRoutes(
           if (!row)
             throw new DomainError(404, "NOT_FOUND", "No Instagram connection.");
           match(r.headers["if-match"], tag("instagram", row));
+          if (cfg.unified || row.granted_scopes.includes("instagram_basic"))
+            throw new DomainError(409,"RECONNECT_REQUIRED","Reconnect through Meta to renew a business grant.");
           row = await expire(c, row);
           if (row.status !== "active") return { reauth: true };
           if (

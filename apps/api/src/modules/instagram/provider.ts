@@ -72,11 +72,47 @@ function expiry(data: any) {
     expiresAt: new Date(Date.now() + data.expires_in * 1000),
   };
 }
+// A system user grant belongs to the selected business asset, not the Facebook profile.
+async function exchangeUnified(config: InstagramConfig, code: string, fetcher: typeof fetch) {
+  const base = config.graphOrigin + "/" + config.version;
+  const grant = await request(fetcher, base + "/oauth/access_token", {
+    method: "POST",
+    body: new URLSearchParams({
+      client_id: config.appId, client_secret: config.appSecret,
+      redirect_uri: config.redirect, code,
+    }),
+  });
+  if (!token(grant.access_token)) throw new InstagramError("INSTAGRAM_RESPONSE_INVALID");
+  const check = new URL(base + "/debug_token");
+  check.searchParams.set("input_token", grant.access_token);
+  const {data} = await request(fetcher, check.href, {
+    headers: {Authorization: "Bearer " + config.appId + "|" + config.appSecret},
+  });
+  if (data?.is_valid !== true || String(data.app_id) !== config.appId ||
+      !Number.isSafeInteger(data.expires_at) || data.expires_at < 0)
+    throw new InstagramError("INSTAGRAM_REAUTH_REQUIRED");
+  if (!Array.isArray(data.scopes) || !config.required.every(s => data.scopes.includes(s)))
+    throw new InstagramError("INSTAGRAM_PERMISSIONS_REQUIRED");
+  const limits = [data.expires_at, data.data_access_expires_at].filter(x => Number.isSafeInteger(x) && x > 0);
+  const expiresAt = limits.length ? new Date(Math.min(...limits)*1000) : null;
+  if (expiresAt && !(expiresAt.getTime() > Date.now())) throw new InstagramError("INSTAGRAM_REAUTH_REQUIRED");
+  const list = await request(fetcher, base + "/me/assigned_instagram_accounts?fields=id,username&limit=2", {
+    headers: {Authorization: "Bearer " + grant.access_token},
+  });
+  if (!Array.isArray(list.data) || list.data.length !== 1 || list.paging?.next)
+    throw new InstagramError("INSTAGRAM_SELECT_ONE");
+  const account = list.data[0], id = remoteId(account?.id);
+  if (!id || typeof account.username !== "string" || !/^[A-Za-z0-9._]{1,160}$/.test(account.username))
+    throw new InstagramError("INSTAGRAM_PROFESSIONAL_REQUIRED");
+  return {token: grant.access_token as string, remoteAccountId:id,
+    displayName:account.username as string, scopes:config.required, expiresAt};
+}
 export async function exchangeCode(
   config: InstagramConfig,
   code: string,
   fetcher: typeof fetch = fetch,
 ) {
+  if (config.unified) return exchangeUnified(config,code,fetcher);
   const short = await request(
     fetcher,
     "https://api.instagram.com/oauth/access_token",

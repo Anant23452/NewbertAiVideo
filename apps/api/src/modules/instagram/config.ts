@@ -11,6 +11,13 @@ export function instagramConfig(
   origin: string,
   env: NodeJS.ProcessEnv = process.env,
 ) {
+  const loginConfigId = env.INSTAGRAM_LOGIN_CONFIG_ID?.trim() || "";
+  const unified = !!loginConfigId;
+  const replyScopes = unified ? ["instagram_manage_comments","instagram_manage_messages"] : REPLY_SCOPES;
+  const publishScopes = unified ? ["instagram_basic","instagram_content_publish"] : IG_SCOPES;
+  const required = unified ? ["instagram_basic",
+    ...(env.INSTAGRAM_REPLIES_ENABLED === "true" ? replyScopes : []),
+    ...(env.INSTAGRAM_PUBLISH_ENABLED === "true" ? ["instagram_content_publish"] : [])] : requestedScopes();
   let key = env.INSTAGRAM_TOKEN_KEY || "";
   if (
     !key &&
@@ -40,6 +47,7 @@ export function instagramConfig(
           ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)));
   } catch {}
   const missing = [
+    unified && !/^\d{5,40}$/.test(loginConfigId) && "login_config_id",
     !/^\d{5,40}$/.test(appId) && "app_id",
     !appSecret && "app_secret",
     !/^v\d{2}\.0$/.test(version) && "api_version",
@@ -52,9 +60,11 @@ export function instagramConfig(
     version,
     redirect,
     key,
+    loginConfigId, unified, replyScopes, publishScopes, required,
+    graphOrigin: unified ? "https://graph.facebook.com" : "https://graph.instagram.com",
     configured: missing.length === 0,
     missing,
-    fingerprint: hash({
+    fingerprint: hash({loginConfigId, required,
       appId,
       appSecret,
       version,

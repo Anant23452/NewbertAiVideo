@@ -4,13 +4,13 @@ import Link from "next/link";
 import { api } from "../lib/api";
 import { errorText, mutate } from "../lib/projects";
 import { useWorkspace } from "./workspace";
-import { Connections } from "./connections";
+import { Connections, validInstagramLogin } from "./connections";
 type Connection = {
   id: string;
   revision: number;
   displayName: string;
   status: "active" | "reauth_required";
-  expiresAt: string;
+  expiresAt: string | null;
   createdAt: string;
   grantedScopes: string[];
 };
@@ -18,6 +18,7 @@ type State = {
   connection: Connection | null;
   setup: {
     configured: boolean;
+  unified?: boolean;
     missing: string[];
     requiredScopes: string[];
     professionalAccountRequired: boolean;
@@ -39,6 +40,7 @@ const outcomes: Record<string, string> = {
   account_unavailable:
     "That Instagram account is unavailable for this connection.",
   connection_failed: "The connection could not be saved. Start a new sign-in.",
+  instagram_select_one: "Select exactly one professional Instagram account in Meta.",
   instagram_permissions_required:
     "Required Instagram permissions were not granted. Reconnect and review the requested permissions.",
   instagram_professional_required:
@@ -104,8 +106,7 @@ export function InstagramPanel({
     );
     const target = new URL(r.authorizationUrl);
     if (
-      target.origin !== "https://www.instagram.com" ||
-      target.pathname !== "/oauth/authorize"
+      !validInstagramLogin(target,state?.setup.unified)
     )
       throw Error("Unexpected Instagram sign-in address.");
     window.location.assign(target.href);
@@ -118,8 +119,7 @@ export function InstagramPanel({
       <span className="tag">ONE ACCOUNT · YOUR WORKSPACE</span>
       <h2>Instagram connection</h2>
       <p>
-        Connect your Instagram Business or Creator account through Instagram’s
-        own sign-in page. Your password stays with Instagram.
+        Connect your Instagram Business or Creator account through Meta. Select one professional account.
       </p>
       {message && (
         <p className="message success" role="status">
@@ -145,7 +145,7 @@ export function InstagramPanel({
             <div className="instagram-account">
               <h3>@{row.displayName}</h3>
               <p className="fine">
-                Access expires {new Date(row.expiresAt).toLocaleString("en-IN")}
+                {row.expiresAt ? "Access expires " + new Date(row.expiresAt).toLocaleString("en-IN") : "Business access with no scheduled expiry"}
                 .
               </p>
               {row.status === "reauth_required" && (
@@ -179,9 +179,7 @@ export function InstagramPanel({
                   checked={ack}
                   onChange={(e) => setAck(e.target.checked)}
                 />
-                I authorize access to my Instagram profile and request the
-                permission needed for future publishing. Connecting alone does
-                not authorize a post.
+                I agree to review the selected account and requested permissions on Meta. Connecting alone will not publish a post or activate replies.
               </label>
               <button disabled={busy || !ack} onClick={() => void act(connect)}>
                 {busy
@@ -200,7 +198,7 @@ export function InstagramPanel({
             >
               Refresh connection status
             </button>
-            {row?.status === "active" && (
+            {row?.status === "active" && !state.setup.unified && !row.grantedScopes.includes("instagram_basic") && (
               <button
                 className="secondary"
                 disabled={busy || !state.setup.configured}
