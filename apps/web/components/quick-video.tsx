@@ -14,6 +14,7 @@ import {
 } from "../lib/projects";
 import { Icon } from "./brand";
 import { rememberIdea } from "../lib/templates";
+import { useAutoPost } from "./auto-post";
 type ClipJob = Job & { stage?: string; outputArtifactId?: string };
 type Board = Draft & { approval?: unknown; planningVersionId?: string };
 type Claim = {
@@ -63,6 +64,8 @@ export function QuickVideo() {
     [download, setDownload] = useState(""),
     [video, setVideo] = useState(""),
     [step, setStep] = useState(1);
+  const [caption,setCaption]=useState("");
+  const post=useAutoPost(JSON.stringify([project,voice,draft?.content]),caption.trim()+"\n\nVoice generated with ElevenLabs.",!!draft && !!caption.trim());
   const live = useRef(true),
     lock = useRef(false);
   useEffect(() => {
@@ -229,6 +232,12 @@ export function QuickVideo() {
       csrf,
     );
     setVideo(link.url);
+    if(post.selected){
+      setBusy("Posting to Instagram");
+      const response=await fetch(link.url);
+      if(!response.ok)throw Error("Video saved. Could not read the MP4 for Instagram.");
+      await post.send(await response.blob(),csrf);
+    }
     const file = await mutate<{url:string}>("/api/v1/artifacts/"+done.outputArtifactId+"/access",{purpose:"download"},csrf);
     setDownload(file.url);
   }
@@ -322,6 +331,7 @@ export function QuickVideo() {
             <a className="button" href={download || video} download="Newbert.mp4">
               Download MP4
             </a>
+            {post.status}
           </>
         ) : (
           <>
@@ -401,11 +411,16 @@ export function QuickVideo() {
               credits for this narration and render. Noncommercial use only,
               credit ElevenLabs.
             </label>
+            <label>Instagram caption (optional)
+              <textarea disabled={!!busy} maxLength={1950} value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Add a caption to enable automatic posting" />
+            </label>
+            {caption.trim() && <p>Voice generated with ElevenLabs.</p>}
+            {post.option(!!busy)}
             <button
               disabled={!!busy || !review || !voice || blocked}
               onClick={() => void act(produce)}
             >
-              Generate voice &amp; video <Icon name="arrow" />
+              {post.selected?"Generate and post to Instagram":"Generate voice & video"} <Icon name="arrow" />
             </button>
           </>
         )}
@@ -449,7 +464,6 @@ export function QuickVideo() {
         >
           Make a silent 12-second reel
         </Link>
-        <Link href="/app/advanced">Advanced editor</Link>
       </div>
     </div>
   );

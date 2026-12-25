@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useWorkspace } from "./workspace";
 import { Icon } from "./brand";
 import { api } from "../lib/api";
+import { useAutoPost } from "./auto-post";
 import {
   mutate,
   draftTag,
@@ -76,6 +77,7 @@ export function Automation({ csrf }: { csrf?: string }) {
     aborter = useRef<AbortController | null>(null);
   const running = progress !== null;
   const caption = edit ?? captionFor(reel, channel, link);
+  const post=useAutoPost(JSON.stringify(reel),caption,!!csrf && channel==="Instagram");
   function choose(next: Reel) {
     setReady(false);
     setReel(next);
@@ -209,6 +211,11 @@ export function Automation({ csrf }: { csrf?: string }) {
         controller.signal,
       );
       saveFile({ file: clip, url: URL.createObjectURL(clip) });
+      if(post.selected && csrf){
+        await post.send(clip,csrf);
+        await refresh();
+        return;
+      }
       report(
         "Video ready. Play it back and check your caption before sharing.",
       );
@@ -660,13 +667,11 @@ export function Automation({ csrf }: { csrf?: string }) {
               onClick={() => void render()}
             >
               <Icon name="film" size={19} />
-              Render {SECONDS}s video
+              {post.selected?"Render and post to Instagram":"Render "+SECONDS+"s video"}
             </button>
           )}
-          <p className="fine">
-            Rendered on your device. Nothing is sent to social platforms without
-            approval.
-          </p>
+          {!file && post.option(running||waiting)}
+          {post.status}
           {error && (
             <p className="message error" role="alert">
               {error}
