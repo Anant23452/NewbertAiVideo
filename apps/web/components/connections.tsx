@@ -406,7 +406,8 @@ function AccountCard({
           {ig && setup?.unified
             ? "Continue through Meta and select one professional Instagram account. Check access for comments and private replies. Activating a rule is a separate step."
             : def.rights} Newbird stores the access
-          token encrypted. You review every post first.
+            token encrypted. You review every post first.{" "}
+            <Link href="/privacy">Privacy policy</Link> · <Link href="/data-deletion">Data deletion</Link>
         </p>
         {row && (
           <p>

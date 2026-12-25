@@ -298,8 +298,10 @@ export default function Auth({ mode, sessionHint = false }: { mode: Mode; sessio
             </>
           )}
           {mode === "create-account" && (
-            <p className="auth-switch">
-              Already have an account?{" "}
+              <p className="auth-switch">
+                <Link href="/privacy">Privacy policy</Link> · <Link href="/data-deletion">Data deletion</Link>
+                <br />
+                Already have an account?{" "}
               <Link href={"/sign-in?next=" + encodeURIComponent(next)}>
                 Sign in
               </Link>

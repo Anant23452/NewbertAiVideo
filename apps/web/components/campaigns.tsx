@@ -510,6 +510,7 @@ export function LeadForm({ token }: { token: string }) {
                 <button disabled={busy} className="full">
                   Request information <Icon name="arrow" />
                 </button>
+                  <small><Link href="/privacy">Privacy policy</Link> · <Link href="/data-deletion">Data deletion</Link></small>
               </form>
             )}
           </>

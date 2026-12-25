@@ -20,7 +20,7 @@ function ReplyDemo(){
       <div>
         <span className="demo-eyebrow"><Icon name="send" size={16}/> Instagram automation</span>
         <h2>One comment.<br/><em>One private link.</em></h2>
-        <p>Choose a keyword and paste your link. When someone comments that word on your Instagram Reel, Newbird sends your link in a direct message.</p>
+        <p>Match a keyword or choose any new top-level comment on one Reel. Add your link and tell viewers to expect a private reply. Delivery depends on Instagram access.</p>
         <Link href="/app/replies" className="button">Set up replies <Icon name="arrow" size={17}/></Link>
       </div>
       <div className="try-dm">
@@ -497,11 +497,13 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
           ))}
         </div>
       </section>
-      <footer className="limit nb-bottom">
+      <footer className="limit nb-bottom" style={{ flexWrap: "wrap" }}>
         <Brand />
         <a href="/Newbert-Social-Setup.pdf">Studio guide</a>
         <Link href="/connect">Connect accounts</Link>
         <Link href="/app/replies">Comment replies</Link>
+        <Link href="/privacy">Privacy policy</Link>
+        <Link href="/data-deletion">Data deletion</Link>
         <Link href="/app">
           Open studio <Icon name="upRight" size={15} />
         </Link>
