@@ -231,9 +231,10 @@ export function QuickVideo() {
     const file = await mutate<{url:string}>("/api/v1/artifacts/"+done.outputArtifactId+"/access",{purpose:"download"},csrf);
     setDownload(file.url);
   }
-  const blocked = claims.some(
+  const missing = claims.filter(
     (c) => c.status === "unsupported" || !c.sourceIds.length,
   );
+  const blocked = missing.length > 0;
   return (
     <div className="quick">
       <div className="page-heading">
@@ -335,7 +336,7 @@ export function QuickVideo() {
             {claims.length > 0 && (
               <>
                 <h3>Check the facts</h3>
-                {claims.map((c) => (
+                {claims.filter((c) => !missing.includes(c)).map((c) => (
                   <details key={c.id}>
                     <summary>{c.text}</summary>
                     {sources
@@ -353,10 +354,20 @@ export function QuickVideo() {
               </>
             )}
             {blocked && (
-              <p role="alert">
-                A claim has no supporting source. Revise the idea and generate a
-                fresh script.
-              </p>
+              <div role="alert">
+                <strong>These lines need a source before you can record.</strong>
+                <ul>
+                  {missing.map(c => (
+                    <li key={c.id}>
+                      Scene {(draft.content.scenes as Scene[]).findIndex(s => s.id === c.sceneId) + 1} · {c.text}
+                    </li>
+                  ))}
+                </ul>
+                <p>Try a fresh script using the same topic, or choose Change topic to narrow it down. A new script uses a planning slot. No voice credits have been used.</p>
+                <button className="secondary" disabled={!!busy} onClick={() => void act(plan)}>
+                  Rewrite from sources
+                </button>
+              </div>
             )}
             <label>
               ElevenLabs voice
@@ -423,7 +434,7 @@ export function QuickVideo() {
                 setProject("");
               }}
             >
-              Start over
+              {blocked ? "Change topic" : "Start over"}
             </button>
           )}
         </div>
