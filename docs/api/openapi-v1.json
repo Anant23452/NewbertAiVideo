@@ -440,6 +440,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "English",
                 "Hindi",
                 "Hinglish"
               ]
@@ -4868,6 +4869,7 @@
           "language": {
             "type": "string",
             "enum": [
+              "English",
               "Hindi",
               "Hinglish"
             ]
@@ -4988,11 +4990,12 @@
             "items": {
               "type": "string",
               "enum": [
+                "English",
                 "Hindi",
                 "Hinglish"
               ]
             },
-            "maxItems": 2
+            "maxItems": 3
           },
           "components": {
             "type": "array",

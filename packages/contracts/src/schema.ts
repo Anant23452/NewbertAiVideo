@@ -282,7 +282,7 @@ export const contractSchema = {
               "Hinglish"
             ]
           },
-          "maxItems": 2
+          "maxItems": 3
         },
         "components": {
           "type": "array",

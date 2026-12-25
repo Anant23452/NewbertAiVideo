@@ -16,10 +16,10 @@ schemas.Problem = obj({ type: { type: 'string', format: 'uri-reference' }, title
 schemas.Workspace = obj({ id: uuid, revision: int(1), timezone: str(80), createdAt: date });
 schemas.Me = obj({ user: obj({ id: uuid, status: en('active','disabled','deletion_pending') }), workspace: ref('Workspace'), csrfToken: str(256) });
 schemas.WorkspacePatch = obj({ timezone: str(80) });
-schemas.Brief = obj({ topic: { ...str(1000), minLength: 5 }, language: en('Hindi','Hinglish'), audience: en('school','college','curious'), mode: en('guided','automatic'), targetSeconds: { type: 'integer', minimum: 5, maximum: 600 } }, ['topic','language','audience','mode']);
+schemas.Brief = obj({ topic: { ...str(1000), minLength: 5 }, language: en('English','Hindi','Hinglish'), audience: en('school','college','curious'), mode: en('guided','automatic'), targetSeconds: { type: 'integer', minimum: 5, maximum: 600 } }, ['topic','language','audience','mode']);
 schemas.VoiceSelection = obj({ catalogVoiceId: str(200), providerConnectionId: nullable(uuid) });
 schemas.Voice = obj({ catalogVoiceId: str(200), name: str(160), provider: str(80), languages: arr(str(40),30), available: { type: 'boolean' }, commercialUse: en('permitted','not_permitted','unknown'), attributionRequired: { type: 'boolean' }, termsUrl: { type:'string',format:'uri' } });
-schemas.Capabilities = obj({ languages: arr(en('Hindi','Hinglish'),2), components: arr(str(60),20), maxAudioSeconds: int(1), generationEnabled: { type: 'boolean' }, publishingEnabled: { type: 'boolean' }, allowanceTimezone: { const: 'UTC' }, rendererSchemaVersion: int(1) });
+schemas.Capabilities = obj({ languages: arr(en('English','Hindi','Hinglish'),3), components: arr(str(60),20), maxAudioSeconds: int(1), generationEnabled: { type: 'boolean' }, publishingEnabled: { type: 'boolean' }, allowanceTimezone: { const: 'UTC' }, rendererSchemaVersion: int(1) });
 schemas.Span = obj({ start: int(), end: int(1) });
 schemas.TextMapping = obj({ displaySpan: ref('Span'), spokenSpan: ref('Span') });
 schemas.SceneObject = obj({ id: uuid, type: en('text','shape','icon','node','edge','data_series'), label: str(300), parameters: jsonObject }, ['id','type','parameters']);
@@ -104,7 +104,7 @@ add('get','/me','getMe','Read identity, private workspace and CSRF token','Me',{
 add('get','/workspace','getWorkspace','Read current workspace','Workspace',{tag:'Identity'});
 add('patch','/workspace','updateWorkspace','Update display timezone','Workspace',{body:'WorkspacePatch',match:true,tag:'Identity'});
 add('get','/capabilities','getCapabilities','Read supported options and configured pilot limits','Capabilities',{tag:'Catalog'});
-add('get','/voices','listVoices','List eligible catalog voices','VoicePage',{page:true,tag:'Catalog',parameters:[{name:'providerConnectionId',in:'query',schema:uuid},{name:'language',in:'query',schema:en('Hindi','Hinglish')}],description:'Without providerConnectionId use the platform voice provider. Do not silently fall back if a personal connection is unavailable.'});
+add('get','/voices','listVoices','List eligible catalog voices','VoicePage',{page:true,tag:'Catalog',parameters:[{name:'providerConnectionId',in:'query',schema:uuid},{name:'language',in:'query',schema:en('English','Hindi','Hinglish')}],description:'Without providerConnectionId use the platform voice provider. Do not silently fall back if a personal connection is unavailable.'});
 add('get','/projects','listProjects','List private projects','ProjectPage',{page:true,parameters:[{name:'status',in:'query',schema:en('active','archived')}]});
 add('post','/projects','createProject','Create project and initial draft','Project',{body:'ProjectCreate',status:201});
 add('get','/projects/{projectId}','getProject','Read project metadata','Project');
