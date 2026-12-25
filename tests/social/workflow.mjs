@@ -163,9 +163,20 @@ try {
     });
   });
   const replies = [];
+  const recentComments = [];
+  let denyRead = false;
   app = buildApi({
     replyRequest: async (url, init) => {
       assert.equal(init.headers.Authorization, "Bearer test-only");
+      if (url.includes("/456/comments?")) {
+        assert.equal(init.method, "GET");
+        if (denyRead)
+          return Response.json(
+            { error: { code: 10, message: "private detail" } },
+            { status: 403 },
+          );
+        return Response.json({ data: recentComments });
+      }
       if (url.includes("subscribed_apps"))
         return Response.json({ success: true });
       assert.match(url, /17840001\/messages$/);
@@ -326,7 +337,7 @@ try {
     !(await call(ep, "GET", undefined, b)).json().rule,
     "isolated reply settings",
   );
-  function event(text, id = "12345", signed = true) {
+  function event(text, id = "12345", signed = true, media = "1234") {
     const body = JSON.stringify({
       object: "instagram",
       entry: [
@@ -336,7 +347,7 @@ try {
           changes: [
             {
               field: "comments",
-              value: { id, from: { id: "27788" }, media: { id: "1234" }, text },
+              value: { id, from: { id: "27788" }, media: { id: media }, text },
             },
           ],
         },
@@ -428,6 +439,73 @@ try {
     published === 1 && (await get()).deliveries[0].state === "published",
     "concurrent status checks publish exactly once",
   );
+  const anyRule = { ...rule, mode: "any", mediaId: "456", keyword: "" };
+  const scan = (user = a) =>
+    call(ep, "POST", { ...anyRule, action: "check" }, user);
+  ok(
+    (await call(ep, "POST", { ...anyRule, mediaId: "999" }, a)).statusCode ===
+      422,
+    "reject unowned Reel",
+  );
+  ok(
+    (await call(ep, "POST", { ...rule, keyword: "*:456" }, a)).statusCode ===
+      422,
+    "cannot smuggle a wildcard",
+  );
+  ok(
+    (await call(ep, "POST", anyRule, a)).json().enabled,
+    "enable any comment on a published Reel",
+  );
+  const saved = (await call(ep, "GET", undefined, a)).json();
+  ok(
+    saved.rule.mode === "any" &&
+      saved.rule.mediaId === "456" &&
+      saved.reels[0].id === "456",
+    "restore scoped rule",
+  );
+  ok(
+    (await scan(b)).statusCode === 409,
+    "another workspace cannot check this Reel",
+  );
+  await event("hello", "33333");
+  await event("  ", "33332", true, "456");
+  ok(replies.length === 1, "wrong Reel and blank comments ignored");
+  await event("👍", "33334", true, "456");
+  ok(replies.length === 2, "emoji triggers a private reply");
+  const comment = {
+    text: "hello",
+    timestamp: new Date().toISOString(),
+    from: { id: "88888" },
+  };
+  recentComments.push(
+    { ...comment, id: "33334" },
+    { ...comment, id: "33335" },
+    {
+      ...comment,
+      id: "33336",
+      timestamp: new Date(Date.now() - 3600000).toISOString(),
+    },
+    { ...comment, id: "33337", from: { id: "17840001" } },
+    { ...comment, id: "33338", parent_id: "11111" },
+  );
+  const caught = (await scan()).json();
+  await event("hello", "33335", true, "456");
+  ok(
+    caught.sent === 1 &&
+      caught.duplicate === 1 &&
+      replies.length === 3 &&
+      replies[2].recipient.comment_id === "33335",
+    "recover missed comment once and skip old, nested and own comments",
+  );
+  denyRead = true;
+  ok(
+    (await scan()).json().error === "Meta #10",
+    "report permission failures without exposing private data",
+  );
+  denyRead = false;
+  await call(ep, "POST", { action: "pause" }, a);
+  ok((await scan()).statusCode === 409, "paused rules cannot scan");
+
   ok(
     (await call(url)).statusCode === 404,
     "published media capability is retired",

@@ -11,11 +11,7 @@ import {
   type IdentityRuntime,
 } from "../identity/routes.js";
 import { problem } from "../projects/routes.js";
-import {
-  instagramConfig,
-  openToken,
-  tokenContext,
-} from "./config.js";
+import { instagramConfig, openToken, tokenContext } from "./config.js";
 const endpoint = "/api/v1/instagram/comment-rule",
   hook = "/api/v1/instagram/comments";
 export function matches(word: string, text: unknown) {
@@ -36,12 +32,23 @@ export function verifyBody(body: Buffer, signature: unknown, secret: string) {
   const expected = createHmac("sha256", secret).update(body).digest();
   return timingSafeEqual(expected, Buffer.from(signature.slice(7), "hex"));
 }
+// The reserved prefix cannot be entered as an exact keyword.
+const reelId = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{3,30}$/.test(value);
+function target(trigger: string) {
+  return trigger.startsWith("*:") ? trigger.slice(2) : null;
+}
 export function readRule(body: any) {
+  if (body?.mode !== undefined && !["any", "keyword"].includes(body.mode))
+    return;
+  const any = body?.mode === "any";
   const keyword = typeof body?.keyword === "string" ? body.keyword.trim() : "";
   const message = typeof body?.message === "string" ? body.message.trim() : "";
   const link = typeof body?.link === "string" ? body.link.trim() : "";
   if (
-    !/^[\p{L}\p{M}\p{N}_-]{2,32}$/u.test(keyword) ||
+    (any
+      ? !reelId(body.mediaId)
+      : !/^[\p{L}\p{M}\p{N}_-]{2,32}$/u.test(keyword)) ||
     !message ||
     message.length > 400 ||
     link.length > 500 ||
@@ -61,7 +68,7 @@ export function readRule(body: any) {
   } catch {
     return;
   }
-  return { keyword, message, link };
+  return { keyword: any ? "*:" + body.mediaId : keyword, message, link };
 }
 export function registerReplies(
   app: FastifyInstance,
@@ -103,7 +110,13 @@ export function registerReplies(
       tokenContext(w, row.id, row.secret_ref),
     );
   }
-  async function graph(id: string, path: string, t: string, body: object) {
+  async function graph(
+    id: string,
+    path: string,
+    t: string,
+    body: object,
+    onError?: (code: string) => void,
+  ) {
     if (!/^\d+$/.test(id)) throw Error("Bad account");
     const res = await request(
       cfg.graphOrigin + "/" + cfg.version + "/" + id + "/" + path,
@@ -119,12 +132,30 @@ export function registerReplies(
       },
     );
     const data = (await res.json().catch(() => null)) as any;
+    if (!res.ok) onError?.(metaError(res.status, data));
     return res.ok &&
       (data?.success === true || typeof data?.message_id === "string")
       ? "sent"
       : res.status >= 400 && res.status < 500
         ? "failed"
         : "uncertain";
+  }
+  function metaError(status: number, data: any) {
+    const codes = [data?.error?.code, data?.error?.error_subcode].filter(
+      Number.isInteger,
+    );
+    return codes.length ? "Meta #" + codes.join("/") : "HTTP " + status;
+  }
+  async function owns(c: PoolClient, connection: string, id: unknown) {
+    return (
+      reelId(id) &&
+      !!(
+        await c.query(
+          "SELECT 1 FROM newbert.social_reels WHERE connection_id=$1 AND state='published' AND media_id=$2",
+          [connection, id],
+        )
+      ).rowCount
+    );
   }
   app.get(endpoint, async (r, reply) => {
     const s = await current(r, reply, identity);
@@ -143,10 +174,20 @@ export function registerReplies(
       ).rows;
       return {
         ready,
+        reels: a
+          ? (
+              await c.query(
+                "SELECT media_id AS id, left(caption,80) AS title FROM newbert.social_reels WHERE connection_id=$1 AND state='published' AND media_id IS NOT NULL ORDER BY created_at DESC",
+                [a.id],
+              )
+            ).rows
+          : [],
         account: a?.display_name || null,
         rule: rule
           ? {
-              keyword: rule.keyword,
+              mode: target(rule.keyword) ? "any" : "keyword",
+              mediaId: target(rule.keyword),
+              keyword: target(rule.keyword) ? "" : rule.keyword,
               message: rule.message,
               link: rule.link,
               enabled: !!(
@@ -177,6 +218,29 @@ export function registerReplies(
       });
       return { enabled: false };
     }
+    if (b?.action === "check") {
+      if (!worker || !reelId(b.mediaId) || typeof b.confirmAccount !== "string")
+        return problem(
+          reply,
+          r,
+          422,
+          "INVALID_CHECK",
+          "Select your published Reel first.",
+        );
+      const result = await checkRecent(w, {
+        mediaId: b.mediaId,
+        account: b.confirmAccount,
+      });
+      if (!result)
+        return problem(
+          reply,
+          r,
+          409,
+          "RULE_CHANGED",
+          "Refresh and select a Reel on the active account.",
+        );
+      return result;
+    }
     const rule = readRule(b);
     if (!rule || !["save", "activate"].includes(b.action))
       return problem(
@@ -189,6 +253,15 @@ export function registerReplies(
     const enabled = b.action === "activate";
     return withWorkspace(pool, w, async (c) => {
       const a = await account(c);
+      const media = target(rule.keyword);
+      if (media && (!a || !(await owns(c, a.id, media))))
+        return problem(
+          reply,
+          r,
+          422,
+          "INVALID_REEL",
+          "Select a Reel published by this account in Newbird.",
+        );
       if (enabled) {
         if (!ready || !a || b.confirmAccount !== a.display_name)
           return problem(
@@ -267,99 +340,232 @@ export function registerReplies(
       }
       if (payload?.object !== "instagram" || !Array.isArray(payload.entry))
         return reply.code(400).send();
-      for (const entry of payload.entry) {
-        if (!/^\d{3,40}$/.test(entry?.id) || !Array.isArray(entry.changes))
-          continue;
-        const stamp =
-          Number(entry.time) * (Number(entry.time) > 1e12 ? 1 : 1000);
-        if (
-          !Number.isFinite(stamp) ||
-          stamp < Date.now() - 7 * 86400000 ||
-          stamp > Date.now() + 60000
-        )
-          continue;
-        const owner = (
+      await processEntries(payload.entry);
+      return { received: true };
+    });
+  });
+
+  function summary() {
+    return {
+      checked: 0,
+      matched: 0,
+      duplicate: 0,
+      sent: 0,
+      failed: 0,
+      uncertain: 0,
+      error: "",
+    };
+  }
+  // Only signed webhook events or the server's own Graph response reach this path.
+  async function processEntries(
+    entries: any[],
+    expected?: { workspace_id: string; generation: number },
+  ) {
+    const result = summary();
+    if (!worker) return result;
+    for (const entry of entries) {
+      if (!/^\d{3,40}$/.test(entry?.id) || !Array.isArray(entry.changes))
+        continue;
+      const stamp = Number(entry.time) * (Number(entry.time) > 1e12 ? 1 : 1000);
+      if (
+        !Number.isFinite(stamp) ||
+        stamp < Date.now() - 7 * 86400000 ||
+        stamp > Date.now() + 60000
+      )
+        continue;
+      const owner =
+        expected ||
+        (
           await worker.query(
             "SELECT workspace_id FROM newbert.comment_rules WHERE enabled AND remote_id=$1",
             [entry.id],
           )
         ).rows[0];
-        if (!owner) continue;
-        const w = owner.workspace_id;
-        for (const change of entry.changes) {
-          const v = change?.value;
-          if (
-            change?.field !== "comments" ||
-            !/^\d{3,40}$/.test(v?.id) ||
-            !v?.from?.id ||
-            String(v.from.id) === String(entry.id) ||
-            v.parent_id ||
-            !v.media?.id
-          )
-            continue;
-          const key = createHash("sha256")
-            .update(entry.id + ":" + v.id)
-            .digest("hex");
-          const ticket = await withWorkspace(pool, w, async (c) => {
-            const a = await account(c);
-            if (!a || a.remote_account_id !== String(entry.id)) return;
-            const rule = (
-              await c.query(
-                "SELECT * FROM newbert.comment_rules WHERE enabled AND connection_id=$1 FOR UPDATE",
-                [a.id],
-              )
-            ).rows[0];
-            if (
-              !rule ||
-              stamp + 999 < rule.activated_at.getTime() ||
-              !matches(rule.keyword, v.text)
-            )
-              return;
-            const got = await c.query(
-              "INSERT INTO newbert.comment_receipts(workspace_id,event_hash,status) VALUES($1,$2,'pending') ON CONFLICT DO NOTHING",
-              [w, key],
-            );
-            if (got.rowCount)
-              return { generation: rule.activated_at.getTime() };
-          });
-          if (!ticket) continue;
-          // Commit the unique receipt before sending. Never replay a possible delivery.
-          await withWorkspace(pool, w, async (c) => {
-            const a = await account(c);
-            const rule = (
-              await c.query(
-                "SELECT * FROM newbert.comment_rules WHERE enabled AND connection_id=$1 FOR SHARE",
-                [a?.id],
-              )
-            ).rows[0];
-            let state = "failed";
-            if (
-              rule &&
-              a &&
-              rule.activated_at.getTime() === ticket.generation
-            ) {
-              try {
-                state = await graph(
-                  a.remote_account_id,
-                  "messages",
-                  await token(c, w, a),
-                  {
-                    recipient: { comment_id: String(v.id) },
-                    message: { text: rule.message + "\n" + rule.link },
-                  },
-                );
-              } catch {
-                state = "uncertain";
-              }
-            }
+      if (!owner) continue;
+      const w = owner.workspace_id;
+      for (const change of entry.changes) {
+        const v = change?.value;
+        if (
+          change?.field !== "comments" ||
+          !/^\d{3,40}$/.test(v?.id) ||
+          !v?.from?.id ||
+          String(v.from.id) === String(entry.id) ||
+          v.parent_id ||
+          !v.media?.id
+        )
+          continue;
+        const key = createHash("sha256")
+          .update(entry.id + ":" + v.id)
+          .digest("hex");
+        const ticket = await withWorkspace(pool, w, async (c) => {
+          const a = await account(c);
+          if (!a || a.remote_account_id !== String(entry.id)) return;
+          const rule = (
             await c.query(
-              "UPDATE newbert.comment_receipts SET status=$1 WHERE event_hash=$2",
-              [state, key],
-            );
-          });
-        }
+              "SELECT * FROM newbert.comment_rules WHERE enabled AND connection_id=$1 FOR UPDATE",
+              [a.id],
+            )
+          ).rows[0];
+          if (
+            !rule ||
+            stamp + 999 < rule.activated_at.getTime() ||
+            (expected && rule.activated_at.getTime() !== expected.generation) ||
+            (v.from.username &&
+              v.from.username.toLowerCase() ===
+                a.display_name?.toLowerCase()) ||
+            (target(rule.keyword)
+              ? target(rule.keyword) !== String(v.media.id) ||
+                typeof v.text !== "string" ||
+                !v.text.trim()
+              : !matches(rule.keyword, v.text))
+          )
+            return;
+          result.matched++;
+          const got = await c.query(
+            "INSERT INTO newbert.comment_receipts(workspace_id,event_hash,status) VALUES($1,$2,'pending') ON CONFLICT DO NOTHING",
+            [w, key],
+          );
+          if (got.rowCount) return { generation: rule.activated_at.getTime() };
+          result.duplicate++;
+        });
+        if (!ticket) continue;
+        // Commit the unique receipt before sending. Never replay a possible delivery.
+        await withWorkspace(pool, w, async (c) => {
+          const a = await account(c);
+          const rule = (
+            await c.query(
+              "SELECT * FROM newbert.comment_rules WHERE enabled AND connection_id=$1 FOR SHARE",
+              [a?.id],
+            )
+          ).rows[0];
+          let state: "sent" | "failed" | "uncertain" = "failed";
+          if (rule && a && rule.activated_at.getTime() === ticket.generation) {
+            try {
+              state = await graph(
+                a.remote_account_id,
+                "messages",
+                await token(c, w, a),
+                {
+                  recipient: { comment_id: String(v.id) },
+                  message: { text: rule.message + "\n" + rule.link },
+                },
+                (code) => {
+                  result.error = code;
+                },
+              );
+            } catch {
+              state = "uncertain";
+            }
+          }
+          result[state]++;
+          await c.query(
+            "UPDATE newbert.comment_receipts SET status=$1 WHERE event_hash=$2",
+            [state, key],
+          );
+        });
       }
-      return { received: true };
+    }
+
+    return result;
+  }
+
+  async function checkRecent(
+    w: string,
+    manual?: { mediaId: string; account: string },
+  ) {
+    const source = await withWorkspace(pool, w, async (c) => {
+      const rule = (
+        await c.query(
+          "SELECT connection_id,keyword,activated_at FROM newbert.comment_rules WHERE enabled",
+        )
+      ).rows[0];
+      if (!rule) return;
+      const scoped = target(rule.keyword);
+      const mediaId = scoped || manual?.mediaId;
+      if (!mediaId || (manual && mediaId !== manual.mediaId)) return;
+      const a = await account(c);
+      if (
+        !a ||
+        a.id !== rule.connection_id ||
+        (manual && manual.account !== a.display_name) ||
+        !(await owns(c, a.id, mediaId))
+      )
+        return;
+      return {
+        id: a.remote_account_id,
+        mediaId,
+        generation: rule.activated_at.getTime(),
+        access: await token(c, w, a),
+      };
     });
-  });
+    if (!source) return;
+    const url =
+      cfg.graphOrigin +
+      "/" +
+      cfg.version +
+      "/" +
+      source.mediaId +
+      "/comments?fields=id,text,timestamp,from&limit=25";
+    let rows: any[];
+    try {
+      const response = await request(url, {
+        method: "GET",
+        redirect: "error",
+        signal: AbortSignal.timeout(6500),
+        headers: { Authorization: "Bearer " + source.access },
+      });
+      const data = (await response.json().catch(() => null)) as any;
+      if (!response.ok || !Array.isArray(data?.data))
+        return { ...summary(), error: metaError(response.status, data) };
+      rows = data.data.slice(0, 25);
+    } catch {
+      return { ...summary(), error: "Instagram unavailable" };
+    }
+    const entries = rows.map((v) => ({
+      id: source.id,
+      time: Date.parse(v?.timestamp),
+      changes: [
+        { field: "comments", value: { ...v, media: { id: source.mediaId } } },
+      ],
+    }));
+    const outcome = await processEntries(entries, {
+      workspace_id: w,
+      generation: source.generation,
+    });
+    return { ...outcome, checked: rows.length };
+  }
+
+  // Only Reel-specific opt-ins are checked in the background. Webhooks remain
+  // the primary transport. A unique receipt also protects across API replicas.
+  if (worker) {
+    let running = false;
+    const backoff = new Map<string, number>();
+    const timer = setInterval(async () => {
+      if (running) return;
+      running = true;
+      try {
+        const workspaces = await worker.query(
+          "SELECT workspace_id FROM newbert.comment_rules WHERE enabled",
+        );
+        for (const { workspace_id: w } of workspaces.rows) {
+          if ((backoff.get(w) || 0) > Date.now()) continue;
+          backoff.delete(w);
+          try {
+            const result = await checkRecent(w);
+            if (result?.error) backoff.set(w, Date.now() + 15 * 60_000);
+          } catch {
+            app.log.warn("Instagram comment check unavailable");
+          }
+        }
+      } catch {
+        app.log.warn("Could not list active comment rules");
+      } finally {
+        running = false;
+      }
+    }, 120_000);
+    timer.unref();
+    app.addHook("onClose", async () => {
+      clearInterval(timer);
+    });
+  }
 }
