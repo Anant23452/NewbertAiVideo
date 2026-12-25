@@ -531,6 +531,10 @@ export function ProjectEditor({ projectId }: { projectId: string }) {
   async function submit() {
     if (!draft) return;
     await action(async () => {
+      const latest = await api<Usage>("/api/v1/usage");
+      setUsage(latest);
+      if (latest.resources.some(r=>r.resource==="planning_requests" && r.remaining === 0))
+        throw Error("Script allowance used. Resume any paused request after 05:30 IST.");
       await mutate<Job>(
         prefix + "/jobs",
         { kind: "plan", acknowledgedUsageTerms: consent },
@@ -781,11 +785,13 @@ export function ProjectEditor({ projectId }: { projectId: string }) {
           </section>
         </div>
         <aside>
+          {usage?.resources.some(r=>r.resource==="planning_requests" && r.remaining===0) &&
+            <p className="message">Script and discussion allowance used. Resume paused work after 05:30 IST. <Link href={"/app/projects/"+projectId+"/storyboard"}>Review existing scenes or create a silent Reel</Link></p>}
           <Discussion
             projectId={projectId}
             etag={draftTag(draft)}
             disabled={
-              busy || dirty || !!activeJob || project.status !== "active"
+              busy || dirty || !!activeJob || usage?.resources.some(r=>r.resource==="planning_requests" && r.remaining===0) || project.status !== "active"
             }
             onSent={() => void progress()}
           />
@@ -817,6 +823,7 @@ export function ProjectEditor({ projectId }: { projectId: string }) {
                 busy ||
                 dirty ||
                 !consent ||
+                usage?.resources.some(r => r.resource === "planning_requests" && r.remaining === 0) ||
                 !!activeJob ||
                 project.status === "archived" ||
                 !loaded

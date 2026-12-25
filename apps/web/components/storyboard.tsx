@@ -1,4 +1,5 @@
 "use client";
+import { rememberIdea } from "../lib/templates";
 import { ProductionPanel } from "./production";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -198,6 +199,9 @@ export function Storyboard({ projectId }: { projectId: string }) {
         </button>
       </>
     );
+  const plan = jobs.find(j => j.kind === "plan");
+  const paused = plan?.state === "paused";
+  const limited = paused && plan.pauseReason === "PLANNING_DAILY_LIMIT";
   const completed = jobs.find(
     (j) => j.kind === "plan" && j.state === "succeeded" && j.outputArtifactId,
   );
@@ -221,7 +225,11 @@ export function Storyboard({ projectId }: { projectId: string }) {
           {notice}
         </p>
       )}
-      <ProductionPanel projectId={projectId} saved={saved} dirty={!!dirty} />
+      {content.scenes.length > 0 && !saved.approval && (
+        <p className="message">Read the scenes, choose a voice and check each factual source.
+          {" "}<a href="#approve-script">Go to storyboard approval</a>
+        </p>
+      )}
       <div className="story-actions">
         <button
           className="secondary"
@@ -257,14 +265,16 @@ export function Storyboard({ projectId }: { projectId: string }) {
       </div>
       {!content.scenes.length ? (
         <section className="empty-state panel">
-          <h2>Start with a saved brief.</h2>
-          <p>
-            Submit a planning request from your project, then refresh this page
-            when it completes.
-          </p>
-          <Link className="button" href={"/app/projects/" + projectId}>
-            Open project →
-          </Link>
+          <h2>{completed ? "Your script is ready to load" : limited ? "Daily script limit reached" : paused ? "Planning paused" : plan?.state === "running" || plan?.state === "queued" ? "Writing your storyboard" : "Create a script first"}</h2>
+          <p>{completed ? "Select Use generated storyboard above to load the saved scenes. No new script credits are needed." :
+            limited ? "Brainstorming and scripts share a daily budget. After 05:30 India time (00:00 UTC), open your project and resume the existing request. No narration has been started." :
+            paused ? "Open the project to review the paused request before trying again." :
+            plan ? "Check processing requests in your project. Refresh this page after planning succeeds." :
+            "Open the project and choose Generate storyboard. Once it finishes, return here to review and approve the scenes."}</p>
+          <div className="story-actions">
+            <Link className="button" href={"/app/projects/" + projectId}>Open project</Link>
+            <Link className="secondary" href="/app/automation" onClick={() => rememberIdea(content.brief.topic, content.brief.language, "orbit")}>Make a silent Reel now</Link>
+          </div>
         </section>
       ) : (
         <div className="storyboard-layout">
@@ -613,7 +623,7 @@ export function Storyboard({ projectId }: { projectId: string }) {
                 Review interpretation and examples separately.
               </p>
             </section>
-            <section className="panel approval-panel">
+            <section id="approve-script" className="panel approval-panel">
               <h3>
                 {saved.approval && !dirty
                   ? "Approved snapshot"
@@ -692,7 +702,7 @@ export function Storyboard({ projectId }: { projectId: string }) {
                     );
                     await load();
                     setNotice(
-                      "This exact storyboard revision is approved. Voice generation comes next.",
+                      "Approved. Continue below to generate voice and video.",
                     );
                   })
                 }
@@ -706,6 +716,8 @@ export function Storyboard({ projectId }: { projectId: string }) {
           </aside>
         </div>
       )}
+      {content.scenes.length > 0 && (saved.approval || saved.content.brief.mode === "automatic") &&
+        <ProductionPanel projectId={projectId} saved={saved} dirty={!!dirty} />}
     </>
   );
 }
