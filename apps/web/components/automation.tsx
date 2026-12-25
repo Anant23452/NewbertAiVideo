@@ -624,7 +624,9 @@ export function Automation({ csrf }: { csrf?: string }) {
               ))}
             </div>
           )}
-          {running ? (
+          {running && file ? (
+            <p>Video ready. Checking Instagram delivery…</p>
+          ) : running ? (
             <>
               <progress value={progress ?? 0} max={100} />
               <p role="status">Rendering {progress}% · Keep this tab visible</p>
