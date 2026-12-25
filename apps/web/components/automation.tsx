@@ -28,7 +28,13 @@ import {
   loadArt,
   SECONDS,
 } from "../lib/reel";
-import { LeadManager, SendReel, type Social } from "./campaigns";
+import {
+  LeadManager,
+  SendReel,
+  LinkedInDelivery,
+  type Social,
+} from "./campaigns";
+import { ChannelLogo } from "./connections";
 
 export function WorkspaceAutomation() {
   const { me } = useWorkspace();
@@ -95,6 +101,8 @@ export function Automation({ csrf }: { csrf?: string }) {
   }
   useEffect(() => {
     try {
+      if (new URL(location.href).searchParams.get("channel") === "linkedin")
+        setChannel("LinkedIn");
       const seed = JSON.parse(
         sessionStorage.getItem("newbert-topic") || "null",
       );
@@ -150,7 +158,11 @@ export function Automation({ csrf }: { csrf?: string }) {
     }
   }
   useEffect(() => {
-    if (csrf) void refresh();
+    if (!csrf) return;
+    const check = () => void refresh();
+    check();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
   }, [csrf]);
   const pending = social?.deliveries.some((d) =>
     ["starting", "processing", "publishing"].includes(d.state),
@@ -304,6 +316,16 @@ export function Automation({ csrf }: { csrf?: string }) {
           Shape three scenes, render a vertical video and prepare a post for
           your audience.
         </p>
+        <Link
+          href={csrf ? "/app/publishing" : "/connect"}
+          className="accounts-link"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <ChannelLogo network="instagram" />
+          <ChannelLogo network="linkedin" />
+          Connect Instagram &amp; LinkedIn <Icon name="upRight" size={16} />
+        </Link>
       </div>
       <div className="editor-grid">
         <div className="controls">
@@ -542,6 +564,13 @@ export function Automation({ csrf }: { csrf?: string }) {
                 </button>
               )}
             </div>
+            {csrf && channel === "LinkedIn" && (
+              <LinkedInDelivery
+                csrf={csrf}
+                clip={file?.file}
+                caption={caption}
+              />
+            )}
             {csrf && social && channel === "Instagram" && (
               <SendReel
                 data={social}

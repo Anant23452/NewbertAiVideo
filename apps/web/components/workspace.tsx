@@ -38,7 +38,7 @@ const links = [
   ["/app/projects","projects","Projects"],
   ["/app/create","video","Create a video"],
   ["/app/automation","bolt","Automation"],
-  ["/app/publishing","send","Publishing"],
+  ["/app/publishing","send","Connect accounts"],
   ["/app/settings","settings","Settings"]
 ] as const;
 export default function WorkspaceShell({
@@ -279,6 +279,7 @@ export function Settings() {
         </button>
       </form>
       <UsageSettings />
+      <p><Link href="/app/publishing" className="button">Connect Instagram or LinkedIn</Link></p>
       <InstagramPanel />
     </>
   );

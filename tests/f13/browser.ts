@@ -169,14 +169,16 @@ try {
   );
   assert(!(await p.content()).includes("browser-fake-token-never-use"));
   await p.goto(origin + "/app/publishing");
-  await p.getByRole("heading", { name: "Publishing", exact: true }).waitFor();
+  await p.getByRole("heading", { name: "Connect your accounts", exact: true }).waitFor();
+  await p.getByRole("heading", { name: "LinkedIn", exact: true }).waitFor();
   await p.getByText("@newbert_demo", { exact: true }).waitFor();
   await p
-    .getByText("No video will be posted from this screen.", { exact: false })
+    .getByText("Publishing is still disabled on this server.", { exact: false })
     .waitFor();
   check(
     "Publishing page reports the same account and keeps posting unavailable",
   );
+  await p.getByRole("button", { name: "Manage Instagram", exact: true }).click();
   await p.getByRole("button", { name: "Renew access", exact: true }).click();
   await p
     .getByRole("alert")
@@ -204,12 +206,13 @@ try {
     fullPage: true,
   });
   check("Connection controls fit desktop, tablet and mobile");
-  await p.getByText("Disconnect this account", { exact: true }).click();
+  await p.getByRole("button", { name: "Manage Instagram", exact: true }).click();
+  p.once("dialog", async (dialog) => { await dialog.accept(); });
   await p
     .getByRole("button", { name: "Disconnect Instagram", exact: true })
     .click();
   await p
-    .getByText("Instagram disconnected from Newbert.", { exact: false })
+    .getByText("Disconnected. You can also revoke app permissions", { exact: false })
     .waitFor();
   await p
     .getByText("@newbert_demo", { exact: true })

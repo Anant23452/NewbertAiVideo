@@ -3,14 +3,14 @@ import { readdir } from "node:fs/promises";
 import { hostedClient } from "./database.mjs";
 import { migrate, migrationDirectory } from "../db/migrations.mjs";
 
-const target = "1793664000016_social-campaigns";
+const target = "1793664000017_linkedin";
 const apply = process.argv.slice(2).join(" ") === "--apply";
 let db;
 let step = "checking the pinned Supabase project, credentials and TLS";
 try {
   db = await hostedClient();
   await db.connect();
-  step = "checking history (expected the existing pilot through 0015 or 0016)";
+  step = "checking the existing pilot through 0015, 0016 or 0017";
   const list = (await readdir(migrationDirectory))
     .filter((name) => name.endsWith(".sql"))
     .sort()
@@ -21,36 +21,41 @@ try {
   const current = history.length === list.length;
   if (
     list.at(-1) !== target ||
-    list.length !== 17 ||
-    (!current && history.length !== list.length - 1) ||
+    list.length !== 18 ||
+    list.at(-2) !== "1793664000016_social-campaigns" ||
+    history.length < 16 ||
+    history.length > list.length ||
     history.some((name, i) => list[i] !== name)
   )
     throw Error();
   if (!current && !apply) {
     console.log(
-      "Read-only check passed. One pending migration: " +
-        target +
+      "Read-only check passed. Pending migrations: " +
+        list.slice(history.length).join(", ") +
         ". Verify the hosted backup before --apply.",
     );
   } else {
     if (!current) {
-      step = "applying the single pending migration in a locked transaction";
+      step = "applying the pending social migrations in a locked transaction";
       await migrate(db);
     }
-    step = "verifying the three tables, forced row security and role grants";
+    step = "verifying the five tables, forced row security and role grants";
     const { rows } = await db.query(`
       SELECT count(*)::int AS n FROM pg_class
       WHERE relnamespace = 'newbert'::regnamespace
-        AND relname IN ('lead_forms','lead_responses','social_reels')
+        AND relname IN ('lead_forms','lead_responses','social_reels','linkedin_accounts','linkedin_deliveries')
         AND relkind='r' AND relrowsecurity AND relforcerowsecurity
         AND has_table_privilege('newbert_runtime',oid,'SELECT')
         AND has_table_privilege('newbert_runtime',oid,'INSERT')`);
     const worker = (
       await db.query(`
       SELECT has_column_privilege('newbert_worker','newbert.social_reels','id','SELECT')
-         AND NOT has_column_privilege('newbert_worker','newbert.social_reels','video','SELECT') AS restricted`)
+         AND NOT has_column_privilege('newbert_worker','newbert.social_reels','video','SELECT')
+         AND has_column_privilege('newbert_worker','newbert.linkedin_deliveries','id','SELECT')
+         AND NOT has_column_privilege('newbert_worker','newbert.linkedin_deliveries','video','SELECT')
+         AND NOT has_column_privilege('newbert_worker','newbert.linkedin_accounts','envelope','SELECT') AS restricted`)
     ).rows[0];
-    if (rows[0].n !== 3 || !worker.restricted) throw Error();
+    if (rows[0].n !== 5 || !worker.restricted) throw Error();
     console.log(
       "Social tables and basic role checks passed. Run the application smoke tests.",
     );

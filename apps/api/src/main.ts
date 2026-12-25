@@ -1,4 +1,6 @@
 import { buildApi } from "./app.js";
+import { linkedInConfig } from "./modules/linkedin/provider.js";
+import { startLinkedIn } from "./modules/linkedin/delivery.js";
 import { socialConfig, startDeliveryLoop } from "./modules/social/delivery.js";
 import { readApiConfig } from "./config.js";
 import {
@@ -57,10 +59,20 @@ try {
   });
   if (authConfig && database && process.env.WORKER_DATABASE_URL) {
     const cfg = socialConfig(authConfig.origin);
-    if(cfg.enabled){
-      const reader=createRuntimePool(process.env.WORKER_DATABASE_URL);
-      const stop=startDeliveryLoop(reader,database,cfg,authConfig.secret);
-      app.addHook("onClose",async()=>{stop();await reader.end()});
+    const linkedin = linkedInConfig(authConfig.origin);
+    if (cfg.enabled || linkedin.enabled) {
+      const reader = createRuntimePool(process.env.WORKER_DATABASE_URL);
+      const stop = cfg.enabled
+        ? startDeliveryLoop(reader, database, cfg, authConfig.secret)
+        : undefined;
+      const stopLinkedIn = linkedin.enabled
+        ? startLinkedIn(reader, database, linkedin)
+        : undefined;
+      app.addHook("onClose", async () => {
+        stop?.();
+        stopLinkedIn?.();
+        await reader.end();
+      });
     }
   }
   app.addHook("onClose", async () => {

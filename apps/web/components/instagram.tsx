@@ -4,6 +4,7 @@ import Link from "next/link";
 import { api } from "../lib/api";
 import { errorText, mutate } from "../lib/projects";
 import { useWorkspace } from "./workspace";
+import { Connections } from "./connections";
 type Connection = {
   id: string;
   revision: number;
@@ -25,7 +26,7 @@ type State = {
 };
 const outcomes: Record<string, string> = {
   connected:
-    "Instagram connected. Posting still requires a separate publishing workflow.",
+    "Instagram connected. Review each Reel in Automation before publishing.",
   cancelled: "Instagram sign-in was cancelled. No new account was connected.",
   invalid_state:
     "This sign-in request expired, was already used, or belongs to another session. Start a new connection.",
@@ -267,16 +268,6 @@ export function InstagramPanel({
   );
 }
 export function Publishing() {
-  return (
-    <>
-      <div className="page-heading">
-        <span className="eyebrow">CONNECT BEFORE PUBLISHING</span>
-        <h1>Publishing</h1>
-        <p className="muted">
-          Prepare your caption and reel in Automation, then share the approved file from your device.
-        </p>
-      </div>
-      <Link className="button" href="/app/automation">Prepare a social post</Link><InstagramPanel returnPath="/app/publishing" />
-    </>
-  );
+  const {me}=useWorkspace();
+  return <Connections workspaceToken={me.csrfToken}/>;
 }

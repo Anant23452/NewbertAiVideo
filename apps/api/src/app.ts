@@ -1,4 +1,6 @@
 import { registerInstagramRoutes } from "./modules/instagram/routes.js";
+import { registerLinkedIn } from "./modules/linkedin/routes.js";
+import type { LinkedInClient } from "./modules/linkedin/provider.js";
 import { registerSocialRoutes } from "./modules/social/routes.js";
 import type { InstagramProvider } from "./modules/instagram/provider.js";
 import Fastify from "fastify";
@@ -21,6 +23,7 @@ export function buildApi(
     identity?: IdentityRuntime;
     media?: MediaStore;
     instagramProvider?: InstagramProvider;
+    linkedinProvider?: LinkedInClient;
   } = {},
 ) {
   const media = options.identity
@@ -66,22 +69,26 @@ export function buildApi(
       identity === "connected" &&
       mediaReady &&
       worker;
-    return reply
-      .code(ready ? 200 : 503)
-      .send({
-        service: "newbert-api",
-        status: ready ? "ready" : "not_ready",
-        checks: {
-          database,
-          mediaStorage: mediaReady ? "connected" : "not_connected",
-          worker: worker ? "connected" : "not_connected",
-          ...(identity ? { identity } : {}),
-        },
-      });
+    return reply.code(ready ? 200 : 503).send({
+      service: "newbert-api",
+      status: ready ? "ready" : "not_ready",
+      checks: {
+        database,
+        mediaStorage: mediaReady ? "connected" : "not_connected",
+        worker: worker ? "connected" : "not_connected",
+        ...(identity ? { identity } : {}),
+      },
+    });
   });
   if (options.identity && options.database) {
     registerIdentityRoutes(app, options.database, options.identity);
     registerSocialRoutes(app, options.database, options.identity);
+    registerLinkedIn(
+      app,
+      options.database,
+      options.identity,
+      options.linkedinProvider,
+    );
     registerInstagramRoutes(
       app,
       options.database,
@@ -93,17 +100,14 @@ export function buildApi(
       registerMediaRoutes(app, options.database, options.identity, media);
   }
   app.setNotFoundHandler((request, reply) =>
-    reply
-      .code(404)
-      .type("application/problem+json")
-      .send({
-        type: "about:blank",
-        title: "Not found",
-        status: 404,
-        code: "NOT_FOUND",
-        detail: "This endpoint is not available.",
-        requestId: request.id,
-      }),
+    reply.code(404).type("application/problem+json").send({
+      type: "about:blank",
+      title: "Not found",
+      status: 404,
+      code: "NOT_FOUND",
+      detail: "This endpoint is not available.",
+      requestId: request.id,
+    }),
   );
   app.setErrorHandler((error, request, reply) => {
     const candidate =

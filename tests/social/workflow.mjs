@@ -29,6 +29,11 @@ import {
   IG_SCOPES,
 } from "../../dist/apps/api/src/modules/instagram/config.js";
 import { LocalMediaStore } from "../../dist/packages/database/src/media.js";
+import {
+  linkedInClient,
+  linkedInConfig,
+} from "../../dist/apps/api/src/modules/linkedin/provider.js";
+import { advanceLinkedIn } from "../../dist/apps/api/src/modules/linkedin/delivery.js";
 
 const env = parseEnv(await readFile("apps/api/.env", "utf8"));
 const local = await localConfig(),
@@ -58,6 +63,12 @@ Object.assign(process.env, {
   INSTAGRAM_MEDIA_ORIGIN: origin,
   INSTAGRAM_PUBLISH_ENABLED: "true",
   INSTAGRAM_REDIRECT_URI: origin + "/api/v1/instagram/callback",
+  LINKEDIN_CLIENT_ID: "mockclient",
+  LINKEDIN_CLIENT_SECRET: randomBytes(30).toString("hex"),
+  LINKEDIN_REDIRECT_URI: origin + "/api/v1/linkedin/callback",
+  LINKEDIN_TOKEN_KEY: randomBytes(32).toString("hex"),
+  LINKEDIN_API_VERSION: "202607",
+  LINKEDIN_PUBLISH_ENABLED: "true",
 });
 const cfg = socialConfig(origin),
   mail = [];
@@ -90,10 +101,69 @@ try {
     },
     1000,
   );
+  const li = linkedInConfig(origin),
+    testAccess = randomBytes(25).toString("hex");
+  let uploads = 0,
+    posts = 0,
+    timedOut = false;
+  const simulated = linkedInClient(li, async (url, opts) => {
+    const path = new URL(url);
+    if (path.pathname === "/oauth/v2/accessToken") {
+      assert.equal(opts.body.get("redirect_uri"), li.redirect);
+      return Response.json({
+        access_token: testAccess,
+        expires_in: 3600,
+        scope: "openid profile w_member_social",
+      });
+    }
+    if (path.pathname.startsWith("/dms-uploads/")) {
+      assert.equal(opts.method, "PUT");
+      assert(!opts.headers.Authorization);
+      assert.equal(opts.body.length, 90000);
+      uploads++;
+      return new Response(null, { status: 201, headers: { etag: '"part1"' } });
+    }
+    assert.equal(opts.headers.Authorization, "Bearer " + testAccess);
+    if (path.pathname === "/v2/userinfo")
+      return Response.json({ sub: "exampleMember", name: "Test account" });
+    assert.equal(opts.headers["LinkedIn-Version"], "202607");
+    if (path.search === "?action=initializeUpload")
+      return Response.json({
+        value: {
+          video: "urn:li:video:test",
+          uploadToken: "",
+          uploadInstructions: [
+            {
+              firstByte: 0,
+              lastByte: 89999,
+              uploadUrl: "https://www.linkedin.com/dms-uploads/test",
+            },
+          ],
+        },
+      });
+    if (path.search === "?action=finalizeUpload") {
+      assert.deepEqual(
+        JSON.parse(opts.body).finalizeUploadRequest.uploadedPartIds,
+        ["part1"],
+      );
+      return new Response(null, { status: 200 });
+    }
+    if (path.pathname.startsWith("/rest/videos/"))
+      return Response.json({ id: "urn:li:video:test", status: "AVAILABLE" });
+    assert.equal(path.pathname, "/rest/posts");
+    assert.equal(JSON.parse(opts.body).author, "urn:li:person:exampleMember");
+    posts++;
+    if (timedOut) throw Error("timeout");
+    return new Response(null, {
+      status: 201,
+      headers: { "x-restli-id": "urn:li:share:123" },
+    });
+  });
   app = buildApi({
     identity: { config, pool: auth, service },
     database: runtime,
     media: new LocalMediaStore(".local/social-fixtures"),
+    linkedinProvider: simulated,
   });
   await app.ready();
   const call = (url, method = "GET", body, user, extra = {}) =>
@@ -340,6 +410,148 @@ try {
   ok(
     request === "12345",
     "Meta request uses the approved container and bearer token",
+  );
+  const link = "/api/v1/linkedin",
+    status = async (person = a) =>
+      (await call(link + "/connection", "GET", undefined, person)).json();
+  const options = (await call("/api/v1/connections/status")).json();
+  ok(
+    options.instagram.configured &&
+      options.linkedin.configured &&
+      !JSON.stringify(options).includes(li.secret),
+    "public configuration exposes flags only",
+  );
+  const init = { acknowledgedAccountAccess: true };
+  const startLI = () => call(link + "/authorization", "POST", init, a);
+  ok(
+    (
+      await call(link + "/authorization", "POST", init, a, {
+        "x-csrf-token": "wrong",
+      })
+    ).statusCode === 403,
+    "LinkedIn rejects missing session proof",
+  );
+  ok(
+    (await call(link + "/authorization", "POST", {}, a)).statusCode === 400,
+    "LinkedIn requires user acknowledgement",
+  );
+  const oauth = new URL((await startLI()).json().authorizationUrl);
+  ok(
+    oauth.origin === "https://www.linkedin.com" &&
+      oauth.searchParams.get("redirect_uri") === li.redirect &&
+      oauth.searchParams.get("scope") === "openid profile w_member_social",
+    "LinkedIn requests the expected callback and permissions",
+  );
+  const callback =
+    link +
+    "/callback?state=" +
+    oauth.searchParams.get("state") +
+    "&code=sample";
+  ok(
+    (await call(callback, "GET", undefined, b)).headers.location.endsWith(
+      "invalid_state",
+    ),
+    "the wrong workspace cannot use a callback",
+  );
+  ok(
+    (await call(callback, "GET", undefined, a)).headers.location.endsWith(
+      "linkedin=connected",
+    ),
+    "simulated LinkedIn authorization succeeds",
+  );
+  ok(
+    (await call(callback, "GET", undefined, a)).headers.location.endsWith(
+      "invalid_state",
+    ),
+    "callback state is single use",
+  );
+  const lstate = await status(),
+    acct = lstate.connection;
+  ok(
+    acct.status === "active" &&
+      !JSON.stringify(lstate).includes(testAccess) &&
+      !(await status(b)).connection,
+    "member profiles are private and token-free",
+  );
+  const stored = await withWorkspace(runtime, a.ws, (c) =>
+    c.query("SELECT envelope FROM newbert.linkedin_accounts"),
+  );
+  ok(
+    !JSON.stringify(stored.rows).includes(testAccess),
+    "LinkedIn grant encrypted at rest",
+  );
+  const queueLI = async (num, change = {}) => {
+    const buffer = Buffer.alloc(90000, num);
+    buffer.write("ftypavc1mdat", 4);
+    return call(
+      link + "/reels",
+      "POST",
+      {
+        publishNow: true,
+        caption: "Workshop",
+        connectionId: acct.id,
+        revision: acct.revision,
+        video: buffer.toString("base64"),
+        ...change,
+      },
+      a,
+    );
+  };
+  const step = (id) => advanceLinkedIn(runtime, a.ws, id, li, simulated);
+  ok(
+    (await queueLI(5, { publishNow: false })).statusCode === 400,
+    "LinkedIn requires approval for each post",
+  );
+  ok(
+    (await queueLI(5, { revision: 999 })).statusCode === 409,
+    "stale LinkedIn profiles cannot publish",
+  );
+  const delivery = (await queueLI(1)).json();
+  assert(delivery.id);
+  ok(
+    (await queueLI(1)).json().id === delivery.id,
+    "duplicate LinkedIn video is deduplicated",
+  );
+  ok(
+    (
+      await worker.query(
+        "SELECT id FROM newbert.linkedin_deliveries WHERE id=$1",
+        [delivery.id],
+      )
+    ).rowCount === 1,
+    "dispatcher discovers pending records",
+  );
+  await assert.rejects(
+    worker.query("SELECT envelope FROM newbert.linkedin_accounts"),
+  );
+  await Promise.all([step(delivery.id), step(delivery.id)]);
+  await Promise.all([step(delivery.id), step(delivery.id)]);
+  ok(
+    uploads === 1 &&
+      posts === 1 &&
+      (await status()).deliveries[0].state === "published",
+    "parallel dispatch publishes exactly once",
+  );
+  timedOut = true;
+  const missingAck = (await queueLI(2)).json();
+  await step(missingAck.id);
+  await step(missingAck.id);
+  await step(missingAck.id);
+  ok(
+    posts === 2 && (await status()).deliveries[0].state === "check_account",
+    "an unknown LinkedIn outcome never auto-reposts",
+  );
+  const pendingLI = (await queueLI(3)).json();
+  const remove = await call(link + "/connection", "DELETE", null, a, {
+    "if-match": '"linkedin:' + acct.id + ":" + acct.revision + '"',
+  });
+  await step(pendingLI.id);
+  ok(
+    remove.statusCode === 200 &&
+      !(await status()).connection &&
+      (await status()).deliveries[0].state === "cancelled" &&
+      uploads === 2,
+    "disconnect erases grant and cancels pending work",
   );
   console.log("Social checks passed. No external requests.");
 } finally {

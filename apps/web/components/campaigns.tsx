@@ -262,13 +262,88 @@ function encode(clip: File) {
     reader.readAsDataURL(clip);
   });
 }
+type PostProps = { csrf: string; caption: string; clip?: File };
+export function LinkedInDelivery(props: PostProps) {
+  const [state, save] =
+      useState<Pick<Social, "publishing" | "connection" | "deliveries">>(),
+    [error, warn] = useState(false);
+  async function reload() {
+    try {
+      const data = await api<{
+        connection: null | {
+          displayName: string;
+          status: string;
+          id: string;
+          revision: string;
+        };
+        deliveries: Social["deliveries"];
+        setup: { publishingAvailable: boolean };
+      }>("/api/v1/linkedin/connection");
+      save({
+        publishing: data.setup.publishingAvailable,
+        connection:
+          data.connection?.status === "active"
+            ? {
+                id: data.connection.id,
+                revision: data.connection.revision,
+                display_name: data.connection.displayName,
+              }
+            : null,
+        deliveries: data.deliveries,
+      });
+      warn(false);
+    } catch {
+      warn(true);
+    }
+  }
+  useEffect(() => {
+    const check = () => void reload();
+    check();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, []);
+  const pending = state?.deliveries.some((x) =>
+    ["starting", "uploading", "processing", "publishing"].includes(x.state),
+  );
+  useEffect(() => {
+    if (pending) {
+      const id = setInterval(() => void reload(), 12000);
+      return () => clearInterval(id);
+    }
+  }, [pending]);
+  return (
+    <>
+      {error && (
+        <p role="alert">
+          LinkedIn is unavailable.{" "}
+          <button className="secondary" onClick={() => void reload()}>
+            Retry
+          </button>
+        </p>
+      )}
+      {state ? (
+        <SendReel {...props} data={state} refresh={reload} channel="LinkedIn" />
+      ) : (
+        !error && <p>Checking LinkedIn…</p>
+      )}
+    </>
+  );
+}
 export function SendReel({
   data,
   csrf,
   refresh,
   caption,
   clip,
-}: Props & { caption: string; clip?: File }) {
+  channel = "Instagram",
+}: PostProps & {
+  data: Pick<Social, "publishing" | "connection" | "deliveries">;
+  refresh: Props["refresh"];
+  channel?: "Instagram" | "LinkedIn";
+}) {
+  const isLinkedIn = channel === "LinkedIn",
+    destination = isLinkedIn ? "/api/v1/linkedin" : root;
+  const prefix = isLinkedIn ? "" : "@";
   const [agree, accept] = useState(false),
     { busy, status, run } = useAction(refresh);
   const account = data.connection;
@@ -276,15 +351,18 @@ export function SendReel({
     () => accept(false),
     [clip, caption, account?.id, account?.revision],
   );
-  const compatible = clip?.type === "video/mp4" && clip.size <= 3000000;
+  const compatible =
+    clip?.type === "video/mp4" &&
+    clip.size <= 3000000 &&
+    (!isLinkedIn || clip.size >= 76800);
   return (
     <div className="delivery">
-      <h3>Instagram delivery</h3>
+      <h3>{channel} delivery</h3>
       {!data.publishing || !account ? (
         <p>
           Automatic delivery is off.{" "}
           <Link className="inline-action" href="/app/publishing">
-            Check Instagram setup →
+            {account ? "Check " + channel + " setup" : "Connect " + channel} →
           </Link>
         </p>
       ) : !compatible ? (
@@ -299,14 +377,15 @@ export function SendReel({
               onChange={(e) => accept(e.target.checked)}
             />
             I’ve reviewed this reel and caption. I have permission to share the
-            material publicly on @{account.display_name}, including the feed.
+            material publicly on {prefix}
+            {account.display_name}, including the {channel} feed.
           </label>
           <button
             disabled={!agree || busy || !caption.trim()}
             onClick={() =>
               void run(async () => {
                 const item = await mutate<{ state: string }>(
-                  root + "/reels",
+                  destination + "/reels",
                   {
                     publishNow: true,
                     caption,
@@ -321,7 +400,8 @@ export function SendReel({
               })
             }
           >
-            Publish now to @{account.display_name}
+            Publish now to {prefix}
+            {account.display_name}
           </button>
         </>
       )}
@@ -332,18 +412,18 @@ export function SendReel({
           {new Date(row.created_at).toLocaleString()}
           {row.state === "check_account" && (
             <p>
-              The result is uncertain. Check Instagram before doing anything
+              The result is uncertain. Check {channel} before doing anything
               else. No automatic retry.
             </p>
           )}
-          {["starting", "processing"].includes(row.state) && (
+          {["starting", "uploading", "processing"].includes(row.state) && (
             <button
               className="secondary"
               disabled={busy}
               onClick={() =>
                 void run(async () => {
                   await mutate(
-                    root + "/reels/" + row.id,
+                    destination + "/reels/" + row.id,
                     undefined,
                     csrf,
                     undefined,

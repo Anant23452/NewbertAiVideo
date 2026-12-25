@@ -51,7 +51,7 @@ export function TopBar() {
           Automation
           <Icon name="bolt" size={15} />
         </Link>
-        <Link href="/#examples">Examples</Link>
+        <Link href="/connect">Connect accounts</Link>
       </nav>
       <div className="user-nav">
         <Link href="/sign-in">Sign in</Link>
@@ -422,8 +422,8 @@ export function Landing() {
               "The current ElevenLabs pilot voice is for noncommercial use with attribution. For a campaign, use silent exports with material you have rights to use.",
             ],
             [
-              "Will it post to Instagram automatically?",
-              "Automation prepares the video, caption and lead link. Download them or share through your device. Where direct delivery is enabled, approve a specific reel and caption to publish. Connecting a profile alone never sends a post.",
+              "How do I connect Instagram or LinkedIn?",
+              "Open Connect accounts and choose your Instagram professional account or LinkedIn profile. Where delivery is enabled, approve a specific video and caption in Automation. Linking your account alone never publishes anything.",
             ],
           ].map(([q, a]) => (
             <details key={q}>
@@ -439,6 +439,7 @@ export function Landing() {
       <footer className="limit nb-bottom">
         <Brand />
         <a href="/Newbert-Studio-Guide.html">Studio guide</a>
+        <Link href="/connect">Connect accounts</Link>
         <Link href="/automation">Automation</Link>
         <Link href="/app">
           Open studio <Icon name="upRight" size={15} />
