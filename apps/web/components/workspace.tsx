@@ -50,10 +50,12 @@ export default function WorkspaceShell({
   const [me, setMe] = useState<Me | null>(null),
     [session, setSession] = useState<Session | null>(null),
     [error, setError] = useState(""),
+    [waking, setWaking] = useState(false),
     [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const reload = useCallback(async () => {
     setError("");
+    const timer = setTimeout(() => setWaking(true), 5000);
     try {
       const m = await api<Me>("/api/v1/me");
       let s = await api<Session>("/api/auth/get-session");
@@ -75,6 +77,9 @@ export default function WorkspaceShell({
       setError(
         e instanceof Error ? e.message : "Could not load your workspace.",
       );
+    } finally {
+      clearTimeout(timer);
+      setWaking(false);
     }
   }, []);
   useEffect(() => {
@@ -102,7 +107,7 @@ export default function WorkspaceShell({
         <div className="panel">
           <h2>{error ? "Workspace unavailable" : "Opening your workspace…"}</h2>
           <p role={error ? "alert" : "status"}>
-            {error || "Checking your secure session."}
+            {error || (waking ? "Waiting for Newbert’s server to start. This can take a minute." : "Checking your secure session.")}
           </p>
           {error && <button onClick={() => void reload()}>Try again</button>}{" "}
           <Link href="/">Back to home</Link>

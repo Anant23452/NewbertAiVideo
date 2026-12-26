@@ -55,6 +55,7 @@ export default function Auth({ mode, sessionHint = false }: { mode: Mode; sessio
   };
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -64,7 +65,7 @@ export default function Auth({ mode, sessionHint = false }: { mode: Mode; sessio
     const callbackURL =
       location.origin + "/verify-email?next=" + encodeURIComponent(next);
     try {
-      setNotice('Connecting to the service. The free pilot may take a minute to wake up.');
+      setNotice('Connecting to Newbert. Startup can take a minute. Please keep this page open.');
       await waitForAuthService();
       setNotice('');
       if (mode === "sign-in") {

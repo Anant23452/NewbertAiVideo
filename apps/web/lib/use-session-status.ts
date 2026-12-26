@@ -1,30 +1,30 @@
 "use client";
+import { api, ApiError } from "./api";
 import { useEffect, useState } from "react";
 
 export function useSessionStatus(hint: boolean, enabled = true) {
-  const [status, setStatus] = useState<"checking" | "guest" | "member" | "unknown">(
-    hint ? "checking" : "guest",
-  );
+  const [status, setStatus] = useState<
+    "checking" | "guest" | "member" | "unknown"
+  >(hint ? "checking" : "guest");
   useEffect(() => {
     if (!enabled) return;
-    let current: AbortController | undefined;
+    let active = true;
+    let checking = false;
     async function check() {
-      current?.abort();
-      const controller = new AbortController();
-      current = controller;
-      const timer = setTimeout(() => controller.abort(), 10000);
+      if (checking) return;
+      checking = true;
       try {
-        const response = await fetch("/api/v1/me", {
-          cache: "no-store", credentials: "same-origin", signal: controller.signal,
-        });
-        const member = response.ok && (await response.json()).workspace?.id;
-        if (controller === current) {
-          setStatus(member ? "member" : response.status === 401 ? "guest" : "unknown");
-        }
-      } catch {
-        if (controller === current) setStatus("unknown");
+        const me = await api<{ workspace?: { id: string } }>("/api/v1/me");
+        if (active) setStatus(me.workspace?.id ? "member" : "unknown");
+      } catch (error) {
+        if (active)
+          setStatus(
+            error instanceof ApiError && error.status === 401
+              ? "guest"
+              : "unknown",
+          );
       } finally {
-        clearTimeout(timer);
+        checking = false;
       }
     }
     function restore(event: PageTransitionEvent) {
@@ -34,8 +34,7 @@ export function useSessionStatus(hint: boolean, enabled = true) {
     window.addEventListener("pageshow", restore);
     window.addEventListener("focus", check);
     return () => {
-      current?.abort();
-      current = undefined;
+      active = false;
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("focus", check);
     };
