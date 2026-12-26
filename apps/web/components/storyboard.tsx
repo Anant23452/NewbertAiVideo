@@ -201,7 +201,7 @@ export function Storyboard({ projectId }: { projectId: string }) {
   const plan = jobs.find(j => j.kind === "plan");
   const paused = plan?.state === "paused";
   const limited = paused && plan.pauseReason === "PLANNING_DAILY_LIMIT";
-  const completed = plan?.state === "succeeded" && plan.outputArtifactId && !content.scenes.length ? plan : undefined;
+  const completed = plan?.state === "succeeded" && plan.outputArtifactId && plan.versionId !== saved.planningVersionId ? plan : undefined;
   return (
     <>
       <Link href={"/app/projects/" + projectId}>← Project brief</Link>

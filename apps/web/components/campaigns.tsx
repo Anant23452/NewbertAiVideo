@@ -347,6 +347,9 @@ export function SendReel({
   const prefix = isLinkedIn ? "" : "@";
   const [agree, accept] = useState(false),
     { busy, status, run } = useAction(refresh);
+  const [submitted, setSubmitted] = useState("");
+  const delivery = data.deliveries.find((d) => d.id === submitted);
+  useEffect(() => setSubmitted(""), [clip]);
   const [when, setWhen] = useState("");
   const [later, schedule] = useState(false);
   const account = data.connection;
@@ -367,6 +370,12 @@ export function SendReel({
           <Link className="inline-action" href="/app/publishing">
             {account ? "Check " + channel + " setup" : "Connect " + channel} →
           </Link>
+        </p>
+      ) : delivery && !["cancelled", "failed"].includes(delivery.state) ? (
+        <p role="status">
+          {delivery.state === "published"
+            ? "Published on " + prefix + account.display_name
+            : "Delivery status — " + delivery.state.replaceAll("_", " ")}
         </p>
       ) : !compatible ? (
         <p>Render an H.264 MP4 under 3 MB to enable publishing.</p>
@@ -423,7 +432,7 @@ export function SendReel({
                   throw Error(
                     "Choose a time between one minute and 30 days from now.",
                   );
-                const item = await mutate<{ state: string }>(
+                const item = await mutate<{ id: string; state: string }>(
                   destination + "/reels",
                   {
                     publishNow: !later,
@@ -438,7 +447,8 @@ export function SendReel({
                   csrf,
                 );
                 accept(false);
-                return "Delivery status — " + item.state.replaceAll("_", " ");
+                setSubmitted(item.id);
+                return "Delivery submitted.";
               })
             }
           >
@@ -447,7 +457,9 @@ export function SendReel({
           </button>
         </>
       )}
-      {status && <p role="status">{status}</p>}
+      {status && !(submitted && status === "Delivery submitted.") && (
+        <p role="status">{status}</p>
+      )}
       {data.deliveries.map((row) => (
         <div key={row.id} className="post-state">
           <b>{row.state.replaceAll("_", " ")}</b> ·{" "}

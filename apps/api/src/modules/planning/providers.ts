@@ -148,7 +148,8 @@ export async function research(
           excerpt: p.extract.slice(0, 2500),
           retrievedAt: new Date().toISOString(),
         }));
-      if (sources.length) return sources;
+      const relevant=algorithm?sources.filter((source: Source)=>/breadth[- ]first search/i.test(source.title+" "+source.excerpt)):sources;
+      if (relevant.length) return relevant;
     }
     return [];
   } catch {

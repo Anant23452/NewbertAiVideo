@@ -110,7 +110,7 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
           job?.kind === "plan" &&
           job.state === "succeeded" &&
           job.outputArtifactId &&
-          !d.content.scenes.length
+          job.versionId !== d.planningVersionId
         ) {
           setLatest(job.outputArtifactId);
         }
@@ -195,10 +195,10 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
       )
     )
       throw Error("No processing slots available. Check Projects.");
-    setBusy("Saving your idea…");
+    setBusy(project ? "Preparing your story…" : "Saving your idea…");
 
     setReview(false);
-    setDraft(undefined);
+
     setStep(1);
     setVideo("");
     setDownload("");
@@ -219,7 +219,7 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
           csrf,
         );
     setProject(p.id);
-    setTitle(topic.trim().slice(0, 75));
+    if (!project) setTitle(topic.trim().slice(0, 75));
     const root = "/api/v1/projects/" + p.id;
     const original = await api<Draft>(root + "/draft");
     const next = await mutate<ClipJob>(
@@ -250,6 +250,7 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
       draftTag(original),
     );
     const board = await api<Board>(root + "/storyboard");
+    setLatest("");
     await showStory(board);
   }
   async function showStory(board: Board) {
@@ -276,6 +277,7 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
         "",
     );
     setDraft(board);
+    setReview(false);
     setStep(1);
   }
   async function produce() {
@@ -319,7 +321,6 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
     setReview(false);
     setStep(2);
     setPending(j);
-    window.scrollTo({ top: 0 });
     const done = await follow(j, true);
     setPending(undefined);
     setStep(3);
@@ -384,6 +385,9 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
               {pending.kind === "produce" ? "Video" : "Story"} · {pending.state}{" "}
               {pending.pauseReason?.replaceAll("_", " ")}
             </p>
+            {pending.state !== "paused" && (
+              <button onClick={() => location.reload()}>Check progress</button>
+            )}
             {pending.state === "paused" && (
               <button
                 onClick={() =>
@@ -533,6 +537,26 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
           </>
         ) : (
           <>
+            {latest && (
+              <button
+                disabled={!!busy}
+                onClick={() =>
+                  void act(async () => {
+                    await finishJob(
+                      {
+                        state: "succeeded",
+                        kind: "plan",
+                        outputArtifactId: latest,
+                      } as ClipJob,
+                      "/api/v1/projects/" + project,
+                      draft,
+                    );
+                  })
+                }
+              >
+                Use newly generated story
+              </button>
+            )}
             <h2>Edit your story</h2>
             <p>
               Change any line below. Your edits are saved when you generate the
@@ -634,6 +658,22 @@ export function QuickVideo({ savedId = "" }: { savedId?: string }) {
                   Rewrite from sources
                 </button>
               </div>
+            )}
+            {!blocked && !latest && (
+              <button
+                className="secondary"
+                disabled={!!busy}
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Replace the current story with a new one? This uses one story request.",
+                    )
+                  )
+                    void act(plan);
+                }}
+              >
+                Regenerate story
+              </button>
             )}
             <label>
               ElevenLabs voice
