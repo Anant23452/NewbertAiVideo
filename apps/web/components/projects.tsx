@@ -70,7 +70,7 @@ export function UsageCard({ usage }: { usage: Usage | null }) {
   return (
     <section className="panel allowance">
       <div>
-        <span className="tag">LOCAL PILOT ALLOWANCE</span>
+        <span className="tag">Daily usage</span>
         <h3>
           {r.remaining} of {r.limit} processing slots available
         </h3>
@@ -639,13 +639,13 @@ export function ProjectEditor({ projectId }: { projectId: string }) {
           {notice}
         </p>
       )}
-      <UsageCard usage={usage} />
+
       <p>
         <Link
           className="button secondary"
-          href={"/app/projects/" + projectId + "/storyboard"}
+          href={"/app/projects/" + projectId}
         >
-          Open storyboard review →
+          Continue to video →
         </Link>
       </p>
       <div className="project-detail-layout">
@@ -786,7 +786,7 @@ export function ProjectEditor({ projectId }: { projectId: string }) {
         </div>
         <aside>
           {usage?.resources.some(r=>r.resource==="planning_requests" && r.remaining===0) &&
-            <p className="message">Script and discussion allowance used. Resume paused work after 05:30 IST. <Link href={"/app/projects/"+projectId+"/storyboard"}>Review existing scenes or create a silent Reel</Link></p>}
+            <p className="message">Script and discussion allowance used. Resume paused work after 05:30 IST. <Link href={"/app/projects/"+projectId+"/storyboard"}>Review existing scenes</Link></p>}
           <Discussion
             projectId={projectId}
             etag={draftTag(draft)}
@@ -955,7 +955,7 @@ export function WorkspaceOverview() {
           Try again
         </button>
       )}
-      <UsageCard usage={usage} />
+
       <div className="section-heading recent-heading">
         <h3>Recent projects</h3>
         <Link href="/app/projects">View all →</Link>

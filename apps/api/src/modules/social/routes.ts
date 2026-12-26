@@ -70,11 +70,12 @@ export function registerSocialRoutes(
         "SELECT id,form_id,email,consent_at,consent_version FROM newbert.lead_responses ORDER BY consent_at DESC",
       );
       const deliveries = await c.query(
-        "SELECT id,state,created_at,media_id FROM newbert.social_reels ORDER BY created_at DESC LIMIT 15",
+        "SELECT id, CASE WHEN state='starting' AND expires_at>now()+interval '20 minutes' THEN 'scheduled' ELSE state END AS state,expires_at-interval '20 minutes' AS scheduled_at,created_at,media_id FROM newbert.social_reels ORDER BY created_at DESC LIMIT 15",
       );
       const connection = (
         await c.query(
-          "SELECT id,display_name,revision FROM newbert.instagram_connections WHERE status='active' AND (expires_at>now() OR (expires_at IS NULL AND 'instagram_basic'=ANY(granted_scopes))) AND granted_scopes @> $1::text[]", [cfg.publishScopes],
+          "SELECT id,display_name,revision FROM newbert.instagram_connections WHERE status='active' AND (expires_at>now() OR (expires_at IS NULL AND 'instagram_basic'=ANY(granted_scopes))) AND granted_scopes @> $1::text[]",
+          [cfg.publishScopes],
         )
       ).rows[0];
       return {
@@ -224,11 +225,17 @@ export function registerSocialRoutes(
         );
       const b = r.body as any,
         caption = field(b?.caption, 2000);
+      const when =
+        typeof b?.scheduledAt === "string" ? Date.parse(b.scheduledAt) : NaN;
+      const scheduled =
+        b?.publishNow === false &&
+        when > Date.now() + 30000 &&
+        when <= Date.now() + 30 * 86400000;
       if (
         !uuid.test(b?.connectionId) ||
         !/^\d{1,16}$/.test(b?.revision) ||
         !caption ||
-        b?.publishNow !== true ||
+        (!scheduled && (b?.publishNow !== true || b?.scheduledAt != null)) ||
         typeof b.video !== "string" ||
         b.video.length > 4000000
       )
@@ -245,14 +252,16 @@ export function registerSocialRoutes(
         video.length > 3000000 ||
         video.toString("ascii", 4, 8) !== "ftyp" ||
         !video.includes("avc1") ||
-        !video.includes("mdat")
+        !video.includes("mdat") ||
+        !video.includes("soun") ||
+        !video.includes("mp4a")
       )
         return problem(
           reply,
           r,
           400,
           "INVALID_MP4",
-          "Choose a Newbert H.264 MP4 smaller than 3 MB.",
+          "Choose an H.264 MP4 with AAC narration under 3 MB.",
         );
       if (!(await active(c, b.connectionId, b.revision, cfg)))
         return problem(
@@ -286,8 +295,17 @@ export function registerSocialRoutes(
         );
       return (
         await c.query(
-          "INSERT INTO newbert.social_reels(id,workspace_id,connection_id,connection_revision,caption,video,digest,state) VALUES($1,$2,$3,$4,$5,$6,$7,'starting') RETURNING id,state",
-          [randomUUID(), w, b.connectionId, b.revision, caption, video, digest],
+          "INSERT INTO newbert.social_reels(id,workspace_id,connection_id,connection_revision,caption,video,digest,state,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,'starting',coalesce($8::timestamptz,now())+interval '20 minutes') RETURNING id,CASE WHEN expires_at>now()+interval '20 minutes' THEN 'scheduled' ELSE state END AS state",
+          [
+            randomUUID(),
+            w,
+            b.connectionId,
+            b.revision,
+            caption,
+            video,
+            digest,
+            scheduled ? new Date(when) : null,
+          ],
         )
       ).rows[0];
     }),

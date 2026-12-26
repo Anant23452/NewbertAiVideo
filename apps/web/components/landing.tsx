@@ -7,10 +7,7 @@ import { artwork, rememberIdea, templates } from "../lib/templates";
 import { Motion } from "./motion";
 import { useSessionStatus } from "../lib/use-session-status";
 
-const movies = [{
-  title: "Why sunsets turn red", file: "/studio/Sunset-English.mp4", cover: "orbit",
-  time: "0:15", desc: "English · Silent film", offset: 0,
-}];
+
 
 function ReplyDemo(){
   const [word,type]=useState("GUIDE");
@@ -128,53 +125,8 @@ export function TopBar({sessionHint}: {sessionHint: boolean}) {
   );
 }
 
-function Player({
-  film,
-  close,
-}: {
-  film: (typeof movies)[number];
-  close: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return (
-    <dialog
-      ref={dialog}
-      className="film-modal"
-      aria-label={film.title}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === dialog.current) close();
-      }}
-    >
-      <div>
-        <button className="round" onClick={close} aria-label="Close video">
-          <Icon name="close" />
-        </button>
-        <video
-          src={film.file + "#t=" + film.offset}
-          controls
-          playsInline
-          autoPlay
-          aria-label={film.title}
-        />
-        <h3>{film.title}</h3>
-        <p>{film.desc}</p>
-        <a href={film.file} download>
-          <Icon name="download" size={16} /> Download MP4
-        </a>
-      </div>
-    </dialog>
-  );
-}
 const hints = [templates[0].topic, templates[4].topic, templates[1].topic];
-
 export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
-  const [film, watch] = useState<(typeof movies)[number] | null>(null);
   const [topic, setTopic] = useState(""),
     [language, setLang] = useState("English");
   const [expandedArt,fan]=useState(false);
@@ -280,7 +232,7 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
               ))}
             </div>
           </div>
-          <div className={"nb-stage"+(expandedArt?" art-open":"")} aria-label="Featured film">
+          <div className={"nb-stage"+(expandedArt?" art-open":"")} aria-label="Story ideas">
             <div className="bird-fan" aria-hidden="true">
               {["wild","run","mind","chip"].map(id=><img key={id} src={artwork(id)} alt=""/>)}
             </div>
@@ -291,9 +243,7 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
                   <button
                     aria-label={
                       [
-                        "Watch the mountain lake scene",
-                        "Watch the Tokyo sunset scene",
-                        "Play Why sunsets turn red, 15 seconds",
+                        "Create a story about mountain lakes","Create a story about Tokyo","Create a story about space",
                       ][i]
                     }
                     className="nb-poster"
@@ -303,7 +253,7 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
                       e.currentTarget.style.setProperty("--spot-y",100*(e.clientY-b.top)/b.height+"%");
                     }}
                     onClick={() =>
-                      watch({ ...movies[0], offset: [5, 10, 0][i] })
+                      start(cover, ["How mountain lakes form","How Tokyo grew","How astronauts live in space"][i])
                     }
                   >
                     <img
@@ -324,14 +274,14 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
                           <span /> English
                         </span>
                         <span className="glass-play">
-                          <Icon name="play" size={30} />
+                          <Icon name="spark" size={30} />
                         </span>
                         <span className="film-strip">
-                          <Icon name="play" size={15} />
+                          <Icon name="spark" size={15} />
                           <span className="scrub">
                             <b />
                           </span>
-                          0:15
+                          Create
                         </span>
                       </>
                     )}
@@ -427,7 +377,7 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
                 [
                   "voice",
                   "Direct the edit",
-                  "Review the script and captions. Use the studio for voiceover or make a silent reel in your browser.",
+                  "Edit the story, then generate the voiceover and video together.",
                 ],
                 [
                   "send",
@@ -472,7 +422,7 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
           {[
             [
               "Can I make a video without signing in?",
-              "Sign in first to make videos, export reels or set up comment replies. Visitors can watch the examples and open shared signup forms.",
+              "Sign in first to make videos, export reels or set up comment replies. Visitors can browse story ideas and open shared signup forms.",
             ],
             [
               "What does the AI studio generate?",
@@ -480,7 +430,7 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
             ],
             [
               "Can I use it for my business?",
-              "The current ElevenLabs pilot voice is for noncommercial use with attribution. For a campaign, use silent exports with material you have rights to use.",
+              "The current ElevenLabs pilot voice is for noncommercial use with attribution. Credit ElevenLabs when sharing.",
             ],
             [
               "How do I connect Instagram or LinkedIn?",
@@ -508,7 +458,6 @@ export function Landing({sessionHint = false}: {sessionHint?: boolean}) {
           Open studio <Icon name="upRight" size={15} />
         </Link>
       </footer>
-      {film && <Player film={film} close={() => watch(null)} />}
     </div>
   );
 }

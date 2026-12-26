@@ -13,9 +13,13 @@ import {
   type Job,
 } from "../lib/projects";
 import { Icon } from "./brand";
-import { rememberIdea } from "../lib/templates";
-import { useAutoPost } from "./auto-post";
-type ClipJob = Job & { stage?: string; outputArtifactId?: string };
+import { Publishing } from "./automation";
+import { jobTag } from "../lib/projects";
+type ClipJob = Job & {
+  kind?: string;
+  stage?: string;
+  outputArtifactId?: string;
+};
 type Board = Draft & { approval?: unknown; planningVersionId?: string };
 type Claim = {
   id: string;
@@ -45,12 +49,12 @@ const reasons: Record<string, string> = {
   PROVIDER_OUTCOME_UNKNOWN:
     "The provider did not confirm this request. Check the project before retrying to avoid using more credits.",
 };
-export function QuickVideo() {
+export function QuickVideo({ savedId = "" }: { savedId?: string }) {
   const { me } = useWorkspace(),
     csrf = me.csrfToken;
   const [topic, setTopic] = useState(""),
     [language, setLanguage] = useState("English");
-  const [project, setProject] = useState(""),
+  const [project, setProject] = useState(savedId),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
   const [draft, setDraft] = useState<Board>(),
@@ -64,19 +68,66 @@ export function QuickVideo() {
     [download, setDownload] = useState(""),
     [video, setVideo] = useState(""),
     [step, setStep] = useState(1);
-  const [caption,setCaption]=useState("");
-  const post=useAutoPost(JSON.stringify([project,voice,draft?.content]),caption.trim()+"\n\nVoice generated with ElevenLabs.",!!draft && !!caption.trim());
+  const [title, setTitle] = useState(""),
+    [loading, wait] = useState(!!savedId),
+    [pending, setPending] = useState<ClipJob>(),
+    [latest, setLatest] = useState("");
+  const [reviewIds, ids] = useState<string[]>([]);
   const live = useRef(true),
     lock = useRef(false);
   useEffect(() => {
     live.current = true;
+    if (savedId) {
+      void act(async () => {
+        const root = "/api/v1/projects/" + savedId;
+        const [p, d, jobs] = await Promise.all([
+          api<Project>(root),
+          api<Board>(root + "/storyboard"),
+          api<{ items: ClipJob[] }>("/api/v1/jobs?projectId=" + savedId),
+        ]);
+        setTitle(p.title);
+        setTopic(d.content.brief.topic);
+        setLanguage(d.content.brief.language);
+        if (p.status !== "active") {
+          setTitle("");
+          throw Error("Restore this project in Edit brief to continue.");
+        }
+        const job = jobs.items.find(
+          (j) => j.kind === "plan" || j.kind === "produce",
+        );
+        if (d.content.scenes.length) await showStory(d);
+        if (job && ["paused", "queued", "running"].includes(job.state)) {
+          setPending(job);
+          if (job.state !== "paused") await finishJob(job, root, d);
+          else
+            setError(
+              reasons[job.pauseReason || ""] ||
+                "Processing paused. Resume or manage this request.",
+            );
+        } else if (p.latestOutputArtifactId && d.content.scenes.length) {
+          await preview(p.latestOutputArtifactId);
+        } else if (
+          job?.kind === "plan" &&
+          job.state === "succeeded" &&
+          job.outputArtifactId &&
+          !d.content.scenes.length
+        ) {
+          setLatest(job.outputArtifactId);
+        }
+      }).finally(() => wait(false));
+      return () => {
+        live.current = false;
+      };
+    }
     try {
-      const seed = JSON.parse(
-        sessionStorage.getItem("newbird-idea") || "null",
-      );
+      const seed = JSON.parse(sessionStorage.getItem("newbird-idea") || "null");
       if (seed?.topic) {
         setTopic(seed.topic);
-        setLanguage(seed.language === "Hindi" || seed.language === "Hinglish" ? seed.language : "English");
+        setLanguage(
+          seed.language === "Hindi" || seed.language === "Hinglish"
+            ? seed.language
+            : "English",
+        );
       }
     } catch {}
     return () => {
@@ -103,7 +154,7 @@ export function QuickVideo() {
           "This job is still running. Follow it in your saved project.",
         );
       if (production && /render|checking|compos|encod/.test(j.stage || ""))
-        setStep(3);
+        setStep(2);
       setBusy(
         j.state === "queued"
           ? "Waiting for the worker…"
@@ -118,6 +169,8 @@ export function QuickVideo() {
       j = await api<ClipJob>("/api/v1/jobs/" + j.id);
     }
     if (j.state !== "succeeded") {
+      setPending(j.state === "paused" ? j : undefined);
+      setStep(1);
       const key = j.error?.code || j.pauseReason || j.state;
       throw Error(
         reasons[key] ||
@@ -129,43 +182,65 @@ export function QuickVideo() {
   }
   async function plan() {
     setBusy("Checking your daily allowance.");
-    const {resources}=await api<Usage>("/api/v1/usage");
-    if(resources.some(r=>r.resource==="planning_requests" && r.remaining===0))
-      throw Error("Daily script limit reached. Try again after 05:30 IST or choose Silent Reel.");
-    if(resources.some(r=>r.resource==="generation_count" && r.remaining===0))
-      throw Error("No processing slots available. Check Projects or choose Silent Reel.");
+    const { resources } = await api<Usage>("/api/v1/usage");
+    if (
+      resources.some(
+        (r) => r.resource === "planning_requests" && r.remaining === 0,
+      )
+    )
+      throw Error("Daily script limit reached. Try again after 05:30 IST.");
+    if (
+      resources.some(
+        (r) => r.resource === "generation_count" && r.remaining === 0,
+      )
+    )
+      throw Error("No processing slots available. Check Projects.");
     setBusy("Saving your idea…");
-    setProject("");
+
     setReview(false);
     setDraft(undefined);
     setStep(1);
     setVideo("");
     setDownload("");
-    const p = await mutate<Project>(
-      "/api/v1/projects",
-      {
-        title: topic.trim().slice(0, 75),
-        brief: {
-          topic: topic.trim(),
-          language,
-          audience: "curious",
-          mode: "guided",
-        },
-        style: { preset: "standard" },
-      },
-      csrf,
-    );
+    const p = project
+      ? { id: project }
+      : await mutate<Project>(
+          "/api/v1/projects",
+          {
+            title: topic.trim().slice(0, 75),
+            brief: {
+              topic: topic.trim(),
+              language,
+              audience: "curious",
+              mode: "guided",
+            },
+            style: { preset: "standard" },
+          },
+          csrf,
+        );
     setProject(p.id);
+    setTitle(topic.trim().slice(0, 75));
     const root = "/api/v1/projects/" + p.id;
     const original = await api<Draft>(root + "/draft");
-    const done = await follow(
-      await mutate<ClipJob>(
-        root + "/jobs",
-        { kind: "plan", acknowledgedUsageTerms: true },
-        csrf,
-        draftTag(original),
-      ),
+    const next = await mutate<ClipJob>(
+      root + "/jobs",
+      { kind: "plan", acknowledgedUsageTerms: true },
+      csrf,
+      draftTag(original),
     );
+    setLatest("");
+    await finishJob(next, root, original);
+  }
+  async function finishJob(next: ClipJob, root: string, original: Draft) {
+    wait(false);
+    setPending(next);
+    const done = await follow(next, next.kind === "produce");
+    setPending(undefined);
+    if (next.kind === "produce") {
+      if (!done.outputArtifactId)
+        throw Error("Check saved videos for the render.");
+      return preview(done.outputArtifactId);
+    }
     if (!done.outputArtifactId)
       throw Error("No script returned. Check project progress.");
     await mutate(
@@ -175,6 +250,9 @@ export function QuickVideo() {
       draftTag(original),
     );
     const board = await api<Board>(root + "/storyboard");
+    await showStory(board);
+  }
+  async function showStory(board: Board) {
     if (!board.planningVersionId || !board.content.scenes.length)
       throw Error("No scenes available. Check project progress.");
     const [facts, choices] = await Promise.all([
@@ -183,12 +261,22 @@ export function QuickVideo() {
       ),
       api<{ items: typeof voices }>("/api/v1/voices"),
     ]);
-    setClaims(facts.claims.filter((c) => c.blocking));
+    const relevant = facts.claims.filter((c) =>
+      (board.content.scenes as Scene[]).some((s) => s.id === c.sceneId),
+    );
+    ids(relevant.map((c) => c.id));
+    setClaims(relevant.filter((c) => c.blocking));
     setSources(facts.sources);
     setVoices(choices.items);
-    setVoice(choices.items[0]?.catalogVoiceId || "");
+    setVoice(
+      choices.items.find(
+        (v) => v.catalogVoiceId === board.content.voice?.catalogVoiceId,
+      )?.catalogVoiceId ||
+        choices.items[0]?.catalogVoiceId ||
+        "",
+    );
     setDraft(board);
-    setStep(2);
+    setStep(1);
   }
   async function produce() {
     if (!draft || !review || !voice || blocked) return;
@@ -210,7 +298,8 @@ export function QuickVideo() {
     await mutate(
       root + "/storyboard/approve",
       {
-        reviewedClaimIds: claims.map((c) => c.id),
+        reviewedClaimIds: reviewIds,
+        reviewedNarration: true,
         acknowledgedVoiceTerms: true,
       },
       csrf,
@@ -228,23 +317,29 @@ export function QuickVideo() {
       draftTag(chosen),
     );
     setReview(false);
+    setStep(2);
+    setPending(j);
+    window.scrollTo({ top: 0 });
     const done = await follow(j, true);
+    setPending(undefined);
     setStep(3);
     if (!done.outputArtifactId)
       throw Error("Open the project to check the saved output.");
+    await preview(done.outputArtifactId);
+  }
+  async function preview(id: string) {
+    setStep(3);
     const link = await mutate<{ url: string }>(
-      "/api/v1/artifacts/" + done.outputArtifactId + "/access",
+      "/api/v1/artifacts/" + id + "/access",
       { purpose: "preview" },
       csrf,
     );
     setVideo(link.url);
-    if(post.selected){
-      setBusy("Posting to Instagram");
-      const response=await fetch(link.url);
-      if(!response.ok)throw Error("Video saved. Could not read the MP4 for Instagram.");
-      await post.send(await response.blob(),csrf);
-    }
-    const file = await mutate<{url:string}>("/api/v1/artifacts/"+done.outputArtifactId+"/access",{purpose:"download"},csrf);
+    const file = await mutate<{ url: string }>(
+      "/api/v1/artifacts/" + id + "/access",
+      { purpose: "download" },
+      csrf,
+    );
     setDownload(file.url);
   }
   const missing = claims.filter(
@@ -254,19 +349,21 @@ export function QuickVideo() {
   return (
     <div className="quick">
       <div className="page-heading">
-        <span className="eyebrow">NEWBIRD SOCIAL AUTOMATION</span>
-        <h1>Create a video</h1>
-        <p>
-          Start with one idea. Review the script once. We’ll handle the voice
-          and video together.
-        </p>
+        <Link href="/app/projects">← Projects</Link>
+        <h1>{title || "Create a narrated video"}</h1>
+        {project && (
+          <div className="q-links">
+            <Link href={"/app/projects/" + project + "?edit=brief"}>
+              Edit brief
+            </Link>
+            <Link href={"/app/projects/" + project + "/preview"}>
+              Saved videos
+            </Link>
+          </div>
+        )}
       </div>
-      <nav aria-label="Video format" className="format-switch">
-        <span aria-current="page">Narrated video</span>
-        <Link href="/app/automation" onClick={()=>{if(topic.trim())rememberIdea(topic,language,"orbit")}}>Silent Reel</Link>
-      </nav>
       <ol className="q-steps">
-        {["Idea & story", "Voiceover", "Video"].map((s, i) => (
+        {["Story", "Voice & video", "Instagram"].map((s, i) => (
           <li className={step >= i + 1 ? "past" : ""} key={s}>
             <b>{i + 1}</b>
             {s}
@@ -274,45 +371,122 @@ export function QuickVideo() {
         ))}
       </ol>
       <section className="panel">
-        {!draft ? (
+        {loading && !busy && !error && <p role="status">Opening project…</p>}
+        {busy && (
+          <p role="status" className="q-progress">
+            {busy}
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {pending && !busy && (
           <>
-            <h2>What would you like to explain?</h2>
-            <textarea
-              aria-label="Video idea"
-              placeholder="Why does the sky look blue?"
-              rows={4}
-              maxLength={1800}
-              value={topic}
-              disabled={!!busy}
-              onChange={(e) => setTopic(e.target.value)}
-            />
-            <div className="q-examples">
-              {[
-                "Why is the sky blue?",
-                "How do solar panels work?",
-                "The spotlight effect",
-              ].map((t) => (
-                <button
-                  className="secondary"
-                  key={t}
-                  disabled={!!busy}
-                  onClick={() => setTopic(t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-            <label>
-              Narration language
-              <select
-                value={language}
-                disabled={!!busy}
-                onChange={(e) => setLanguage(e.target.value)}
+            <p>
+              {pending.kind === "produce" ? "Video" : "Story"} · {pending.state}{" "}
+              {pending.pauseReason?.replaceAll("_", " ")}
+            </p>
+            {pending.state === "paused" && (
+              <button
+                onClick={() =>
+                  void act(async () => {
+                    const root = "/api/v1/projects/" + project;
+                    const d = await api<Draft>(root + "/draft");
+                    const j = await mutate<ClipJob>(
+                      "/api/v1/jobs/" + pending.id + "/resume",
+                      {},
+                      csrf,
+                      jobTag(pending),
+                    );
+                    await finishJob(
+                      { ...pending, ...j, state: "queued" },
+                      root,
+                      d,
+                    );
+                  })
+                }
               >
-                <option>English</option><option>Hinglish</option>
-                <option>Hindi</option>
-              </select>
-            </label>
+                Resume {pending.kind === "produce" ? "video" : "story"}
+              </button>
+            )}
+            <Link href={"/app/projects/" + project + "?edit=brief"}>
+              Manage request
+            </Link>
+          </>
+        )}
+        {loading || pending || (!title && savedId) ? null : !draft ? (
+          <>
+            {project ? (
+              <>
+                <h2>Your idea · {language}</h2>
+                <details>
+                  <summary>Read brief</summary>
+                  <p style={{ whiteSpace: "pre-wrap" }}>{topic}</p>
+                </details>
+                {latest && (
+                  <button
+                    className="secondary"
+                    disabled={!!busy}
+                    onClick={() =>
+                      void act(async () => {
+                        const root = "/api/v1/projects/" + project;
+                        const original = await api<Draft>(root + "/draft");
+                        await finishJob(
+                          {
+                            state: "succeeded",
+                            kind: "plan",
+                            outputArtifactId: latest,
+                          } as ClipJob,
+                          root,
+                          original,
+                        );
+                      })
+                    }
+                  >
+                    Load previous story
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <h2>What would you like to explain?</h2>
+                <textarea
+                  aria-label="Video idea"
+                  placeholder="Why does the sky look blue?"
+                  rows={4}
+                  maxLength={1000}
+                  value={topic}
+                  disabled={!!busy}
+                  onChange={(e) => setTopic(e.target.value)}
+                />
+                <div className="q-examples">
+                  {[
+                    "Why is the sky blue?",
+                    "How do solar panels work?",
+                    "The spotlight effect",
+                  ].map((t) => (
+                    <button
+                      className="secondary"
+                      key={t}
+                      disabled={!!busy}
+                      onClick={() => setTopic(t)}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <label>
+                  Narration language
+                  <select
+                    value={language}
+                    disabled={!!busy}
+                    onChange={(e) => setLanguage(e.target.value)}
+                  >
+                    <option>English</option>
+                    <option>Hinglish</option>
+                    <option>Hindi</option>
+                  </select>
+                </label>
+              </>
+            )}
             <p className="fine">
               Writing a script uses your planning allowance. Voice credits are
               used only after approval.
@@ -321,7 +495,7 @@ export function QuickVideo() {
               disabled={!!busy || topic.trim().length < 3}
               onClick={() => void act(plan)}
             >
-              <Icon name="spark" /> Write my script
+              <Icon name="spark" /> Generate story
             </button>
           </>
         ) : video ? (
@@ -338,54 +512,125 @@ export function QuickVideo() {
                 )
               }
             />
-            <a className="button" href={download || video} download="Newbird.mp4">
+            <a
+              className="button"
+              href={download || video}
+              download="Newbird.mp4"
+            >
               Download MP4
             </a>
-            {post.status}
+            <button
+              className="secondary"
+              onClick={() => {
+                setVideo("");
+                setStep(1);
+                setReview(false);
+              }}
+            >
+              Edit story
+            </button>
+            <Publishing src={video} title={title || topic.slice(0, 75)} />
           </>
         ) : (
           <>
-            <h2>{topic}</h2>
+            <h2>Edit your story</h2>
+            <p>
+              Change any line below. Your edits are saved when you generate the
+              video.
+            </p>
+            <a href="#generate-video">Go to Generate video ↓</a>
             {(draft.content.scenes as Scene[]).map((s, i) => (
               <div className="q-scene" key={s.id}>
                 <strong>
                   {i + 1}. {s.title}
                 </strong>
-                <p>{s.spokenNarration}</p>
+                <textarea
+                  aria-label={"Scene " + (i + 1) + " narration"}
+                  rows={4}
+                  maxLength={2000}
+                  value={s.spokenNarration}
+                  disabled={!!busy}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setReview(false);
+                    setDraft({
+                      ...draft,
+                      content: {
+                        ...draft.content,
+                        captionOverrides: draft.content.captionOverrides.filter(
+                          (o: any) => o.sceneId !== s.id,
+                        ),
+                        scenes: draft.content.scenes.map((scene: any, index) =>
+                          index !== i
+                            ? scene
+                            : {
+                                ...scene,
+                                spokenNarration: value,
+                                displayNarration: value,
+                                textMappings: [],
+                                cues: scene.cues.map((cue: any) => ({
+                                  ...cue,
+                                  spokenSpan: {
+                                    start: 0,
+                                    end: [...value].length,
+                                  },
+                                })),
+                              },
+                        ),
+                      },
+                    });
+                  }}
+                />
               </div>
             ))}
             {claims.length > 0 && (
               <>
                 <h3>Check the facts</h3>
-                {claims.filter((c) => !missing.includes(c)).map((c) => (
-                  <details key={c.id}>
-                    <summary>{c.text}</summary>
-                    {sources
-                      .filter((s) => c.sourceIds.includes(s.id))
-                      .map((s) => (
-                        <p key={s.id}>
-                          {s.excerpt}{" "}
-                          <a href={s.url} target="_blank" rel="noreferrer">
-                            {s.title}
-                          </a>
-                        </p>
-                      ))}
-                  </details>
-                ))}
+                {claims
+                  .filter((c) => !missing.includes(c))
+                  .map((c) => (
+                    <details key={c.id}>
+                      <summary>{c.text}</summary>
+                      {sources
+                        .filter((s) => c.sourceIds.includes(s.id))
+                        .map((s) => (
+                          <p key={s.id}>
+                            {s.excerpt}{" "}
+                            <a href={s.url} target="_blank" rel="noreferrer">
+                              {s.title}
+                            </a>
+                          </p>
+                        ))}
+                    </details>
+                  ))}
               </>
             )}
             {blocked && (
               <div role="alert">
-                <strong>These lines need a source before you can record.</strong>
+                <strong>
+                  These lines need a source before you can record.
+                </strong>
                 <ul>
-                  {missing.map(c => (
+                  {missing.map((c) => (
                     <li key={c.id}>
-                      Scene {(draft.content.scenes as Scene[]).findIndex(s => s.id === c.sceneId) + 1} · {c.text}
+                      Scene{" "}
+                      {(draft.content.scenes as Scene[]).findIndex(
+                        (s) => s.id === c.sceneId,
+                      ) + 1}{" "}
+                      · {c.text}
                     </li>
                   ))}
                 </ul>
-                <p>Try a fresh script using the same topic, or choose Change topic to narrow it down. A new script uses a planning slot. No voice credits have been used.</p>
-                <button className="secondary" disabled={!!busy} onClick={() => void act(plan)}>
+                <p>
+                  Try a fresh script using the same topic, or choose Change
+                  topic to narrow it down. A new script uses a planning slot. No
+                  voice credits have been used.
+                </p>
+                <button
+                  className="secondary"
+                  disabled={!!busy}
+                  onClick={() => void act(plan)}
+                >
                   Rewrite from sources
                 </button>
               </div>
@@ -406,67 +651,47 @@ export function QuickVideo() {
             </label>
             {!voice && (
               <p role="alert">
-                The server needs an ElevenLabs voice. You can still render a
-                silent Reel using the tab above.
+                Voice unavailable. Configure ElevenLabs before generating a
+                video.
               </p>
             )}
-            <label className="checkbox-label">
+            <label id="generate-video" className="checkbox-label">
               <input
                 type="checkbox"
                 checked={review}
                 disabled={!!busy || blocked}
                 onChange={(e) => setReview(e.target.checked)}
               />
-              I reviewed the script and sources. I approve free-plan ElevenLabs
-              credits for this narration and render. Noncommercial use only,
-              credit ElevenLabs.
+              I checked the story, including my edits, against the sources. I
+              approve free-plan ElevenLabs credits for this narration and
+              render. Noncommercial use only, credit ElevenLabs.
             </label>
-            <label>Instagram caption (optional)
-              <textarea disabled={!!busy} maxLength={1950} value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Add a caption to enable automatic posting" />
-            </label>
-            {caption.trim() && <p>Voice generated with ElevenLabs.</p>}
-            {post.option(!!busy)}
             <button
-              disabled={!!busy || !review || !voice || blocked}
+              disabled={
+                !!busy ||
+                !review ||
+                !voice ||
+                blocked ||
+                (draft.content.scenes as Scene[]).some(
+                  (s) => !s.spokenNarration.trim(),
+                )
+              }
               onClick={() => void act(produce)}
             >
-              {post.selected?"Generate and post to Instagram":"Generate voice & video"} <Icon name="arrow" />
+              Generate video with voice <Icon name="arrow" />
             </button>
           </>
         )}
-        {busy && (
-          <p role="status" className="q-progress">
-            {busy}
-          </p>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <div className="q-links">
-          {project && (
-            <Link href={"/app/projects/" + project}>Saved project</Link>
-          )}
-          {draft && (
+        {draft && !busy && !video && (
+          <div className="q-links">
             <Link href={"/app/projects/" + project + "/storyboard"}>
-              Edit storyboard
+              Scene settings
             </Link>
-          )}
-          {draft && !busy && (
-            <button
-              className="secondary"
-              onClick={() => {
-                setDraft(undefined);
-                setError("");
-                setStep(1);
-                setVideo("");
-                setProject("");
-              }}
-            >
-              {blocked ? "Change topic" : "Start over"}
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </section>
       <div className="q-links">
-        <Link href="/app/automation#lead-forms">Lead forms</Link>
+        <Link href="/app/automation">Upload a narrated MP4 for Instagram</Link>
       </div>
     </div>
   );

@@ -1,5 +1,4 @@
 "use client";
-import { rememberIdea } from "../lib/templates";
 import { ProductionPanel } from "./production";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -202,9 +201,7 @@ export function Storyboard({ projectId }: { projectId: string }) {
   const plan = jobs.find(j => j.kind === "plan");
   const paused = plan?.state === "paused";
   const limited = paused && plan.pauseReason === "PLANNING_DAILY_LIMIT";
-  const completed = jobs.find(
-    (j) => j.kind === "plan" && j.state === "succeeded" && j.outputArtifactId,
-  );
+  const completed = plan?.state === "succeeded" && plan.outputArtifactId && !content.scenes.length ? plan : undefined;
   return (
     <>
       <Link href={"/app/projects/" + projectId}>← Project brief</Link>
@@ -273,7 +270,6 @@ export function Storyboard({ projectId }: { projectId: string }) {
             "Open the project and choose Generate storyboard. Once it finishes, return here to review and approve the scenes."}</p>
           <div className="story-actions">
             <Link className="button" href={"/app/projects/" + projectId}>Open project</Link>
-            <Link className="secondary" href="/app/automation" onClick={() => rememberIdea(content.brief.topic, content.brief.language, "orbit")}>Make a silent Reel now</Link>
           </div>
         </section>
       ) : (

@@ -332,7 +332,7 @@ function AccountCard({
       )}
       <div className="net-controls">
         {active && (
-          <Link href={"/app/automation?channel=" + network} className="button">
+          <Link href={network==="instagram"?"/app/create":"/app/automation?channel="+network} className="button">
             Create a {ig ? "Reel" : "LinkedIn post"}{" "}
             <Icon name="arrow" size={17} />
           </Link>
@@ -553,7 +553,7 @@ export function Connections({ workspaceToken }: { workspaceToken?: string }) {
           LinkedIn.
         </span>
         {workspaceToken || csrf ? (
-          <Link href="/app/automation">Create a silent Reel →</Link>
+          <Link href="/app/create">Create a narrated video →</Link>
         ) : (
           <Link href="/sign-in?next=%2Fapp%2Fpublishing">
             Sign in to Newbird →

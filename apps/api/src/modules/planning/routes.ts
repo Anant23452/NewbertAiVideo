@@ -373,7 +373,7 @@ export async function approveCurrent(
   p: any,
   d: any,
   a: Auth,
-  body: { reviewedClaimIds?: unknown; acknowledgedVoiceTerms?: unknown },
+  body: { reviewedClaimIds?: unknown; acknowledgedVoiceTerms?: unknown; reviewedNarration?: unknown },
   media: MediaStore = new LocalMediaStore(),
 ): Promise<Result> {
   checkScenes(d.content);
@@ -381,7 +381,7 @@ export async function approveCurrent(
   if (
     !body ||
     Object.keys(body).some(
-      (k) => !["reviewedClaimIds", "acknowledgedVoiceTerms"].includes(k),
+      (k) => !["reviewedClaimIds", "acknowledgedVoiceTerms","reviewedNarration"].includes(k),
     ) ||
     !Array.isArray(body.reviewedClaimIds) ||
     body.reviewedClaimIds.length > 200 ||
@@ -437,8 +437,11 @@ export async function approveCurrent(
     const before = plan.content.scenes.find((s: any) => s.id === scene.id);
     if (
       !before ||
-      before.spokenNarration !== scene.spokenNarration ||
-      before.displayNarration !== scene.displayNarration ||
+      ((before.spokenNarration !== scene.spokenNarration ||
+        before.displayNarration !== scene.displayNarration) &&
+        !(body.reviewedNarration === true && d.content.brief.mode === "guided" &&
+          scene.spokenNarration.trim() && scene.spokenNarration === scene.displayNarration &&
+          scene.claimIds.every((id:string)=>reviewed.has(id)))) ||
       hash(before.claimIds) !== hash(scene.claimIds)
     )
       throw new DomainError(

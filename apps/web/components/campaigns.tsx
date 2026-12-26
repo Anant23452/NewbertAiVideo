@@ -26,6 +26,7 @@ export type Social = {
     state: string;
     created_at: string;
     media_id: string | null;
+    scheduled_at?: string;
   }[];
   connection: { id: string; revision: string; display_name: string } | null;
   publishing: boolean;
@@ -346,10 +347,12 @@ export function SendReel({
   const prefix = isLinkedIn ? "" : "@";
   const [agree, accept] = useState(false),
     { busy, status, run } = useAction(refresh);
+  const [when, setWhen] = useState("");
+  const [later, schedule] = useState(false);
   const account = data.connection;
   useEffect(
     () => accept(false),
-    [clip, caption, account?.id, account?.revision],
+    [clip, caption, account?.id, account?.revision, when, later],
   );
   const compatible =
     clip?.type === "video/mp4" &&
@@ -369,6 +372,34 @@ export function SendReel({
         <p>Render an H.264 MP4 under 3 MB to enable publishing.</p>
       ) : (
         <>
+          {!isLinkedIn && (
+            <>
+              <label>
+                When to post
+                <select
+                  disabled={busy}
+                  value={later ? "later" : "now"}
+                  onChange={(e) => schedule(e.target.value === "later")}
+                >
+                  <option value="now">Post now</option>
+                  <option value="later">Schedule for later</option>
+                </select>
+              </label>
+              {later && (
+                <label>
+                  Posting time (
+                  {Intl.DateTimeFormat().resolvedOptions().timeZone}) · within
+                  30 days
+                  <input
+                    type="datetime-local"
+                    disabled={busy}
+                    value={when}
+                    onChange={(e) => setWhen(e.target.value)}
+                  />
+                </label>
+              )}
+            </>
+          )}
           <label className="ack">
             <input
               type="checkbox"
@@ -381,13 +412,24 @@ export function SendReel({
             {account.display_name}, including the {channel} feed.
           </label>
           <button
-            disabled={!agree || busy || !caption.trim()}
+            disabled={!agree || busy || !caption.trim() || (later && !when)}
             onClick={() =>
               void run(async () => {
+                if (
+                  later &&
+                  (Date.parse(when) < Date.now() + 60000 ||
+                    Date.parse(when) > Date.now() + 30 * 86400000)
+                )
+                  throw Error(
+                    "Choose a time between one minute and 30 days from now.",
+                  );
                 const item = await mutate<{ state: string }>(
                   destination + "/reels",
                   {
-                    publishNow: true,
+                    publishNow: !later,
+                    ...(later
+                      ? { scheduledAt: new Date(when).toISOString() }
+                      : {}),
                     caption,
                     connectionId: account.id,
                     revision: account.revision,
@@ -400,7 +442,7 @@ export function SendReel({
               })
             }
           >
-            Publish now to {prefix}
+            {later ? "Schedule on" : "Post now to"} {prefix}
             {account.display_name}
           </button>
         </>
@@ -409,14 +451,16 @@ export function SendReel({
       {data.deliveries.map((row) => (
         <div key={row.id} className="post-state">
           <b>{row.state.replaceAll("_", " ")}</b> ·{" "}
-          {new Date(row.created_at).toLocaleString()}
+          {new Date(row.scheduled_at || row.created_at).toLocaleString()}
           {row.state === "check_account" && (
             <p>
               The result is uncertain. Check {channel} before doing anything
               else. No automatic retry.
             </p>
           )}
-          {["starting", "uploading", "processing"].includes(row.state) && (
+          {["scheduled", "starting", "uploading", "processing"].includes(
+            row.state,
+          ) && (
             <button
               className="secondary"
               disabled={busy}
@@ -510,7 +554,10 @@ export function LeadForm({ token }: { token: string }) {
                 <button disabled={busy} className="full">
                   Request information <Icon name="arrow" />
                 </button>
-                  <small><Link href="/privacy">Privacy policy</Link> · <Link href="/data-deletion">Data deletion</Link></small>
+                <small>
+                  <Link href="/privacy">Privacy policy</Link> ·{" "}
+                  <Link href="/data-deletion">Data deletion</Link>
+                </small>
               </form>
             )}
           </>

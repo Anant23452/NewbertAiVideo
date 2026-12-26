@@ -1,5 +1,6 @@
 // npm run build:api, then node tests/social/workflow.mjs with local PostgreSQL running.
 // Only fixture credentials are used. Never contact the real publishing or AI services.
+import {execFileSync} from "node:child_process";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes, createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -311,7 +312,7 @@ try {
       ],
     );
   });
-  const video = await readFile("apps/web/public/studio/Chasing-Light.mp4");
+  const video = execFileSync(env.FFMPEG_PATH||"ffmpeg",["-loglevel","error","-f","lavfi","-i","color=s=360x640:d=3","-f","lavfi","-i","sine=duration=3","-c:v","libx264","-c:a","aac","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]);
   const ep = "/api/v1/instagram/comment-rule",
     hook = "/api/v1/instagram/comments";
   const rule = {
@@ -390,6 +391,8 @@ try {
     (await submit({ ...reel, publishNow: false })).statusCode === 400,
     "publishing requires explicit approval",
   );
+  const muted=await readFile("apps/web/public/studio/Chasing-Light.mp4");
+  assert.equal((await submit({...reel,video:muted.toString("base64")})).statusCode,400);
   const queued = await submit(reel);
   assert.equal(queued.statusCode, 200);
   const job = queued.json();
@@ -439,6 +442,12 @@ try {
     published === 1 && (await get()).deliveries[0].state === "published",
     "concurrent status checks publish exactly once",
   );
+  const scheduled=(await submit({...reel,video:Buffer.concat([video,Buffer.from([11])]).toString("base64"),publishNow:false,scheduledAt:new Date(Date.now()+3600000).toISOString()})).json();
+  assert.equal(scheduled.state,"scheduled");
+  let attempted=false;
+  await go(scheduled.id,async()=>{attempted=true});
+  assert.equal(attempted,false);
+  assert.equal((await call(base+"/reels/"+scheduled.id,"DELETE",undefined,a)).statusCode,200);
   const anyRule = { ...rule, mode: "any", mediaId: "456", keyword: "" };
   const scan = (user = a) =>
     call(ep, "POST", { ...anyRule, action: "check" }, user);

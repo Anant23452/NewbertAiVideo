@@ -74,15 +74,51 @@ export async function research(
       " ",
     ),
   );
-  const keywords = (topic.toLocaleLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [])
+  const keywords = (
+    topic.toLocaleLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []
+  )
     .filter((w) => !filler.has(w))
     .slice(0, 8)
     .map((w) => ([...w].length >= 4 ? w + "*" : w))
     .join(" ");
+  // Long scripts often start with an analogy. Prefer the technical name when present.
+  const algorithm = /\bbfs\b|breadth[- ]first search/i.test(topic);
   const queries = [
+    ...(algorithm ? ['"breadth-first search"'] : []),
     topic.slice(0, 250),
     ...(keywords && keywords !== topic.trim() ? [keywords] : []),
   ];
+  if (algorithm) {
+    const sourceUrl =
+      "https://cp-algorithms.com/graph/breadth-first-search.html";
+    try {
+      const res = await fetcher(sourceUrl, {
+        signal: AbortSignal.timeout(7000),
+        redirect: "error",
+      });
+      if (res.ok) {
+        const html = await res.text();
+        const excerpt = (html.split(/<article[^>]*>/i)[1] || "")
+          .split(/<h2[^>]*id="implementation"/i)[0]!
+          .replace(/<[^>]*>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 2500);
+        if (/queue/i.test(excerpt) && /breadth.first search/i.test(excerpt))
+          return [
+            {
+              id: randomUUID(),
+              title: "Breadth First Search — CP-Algorithms",
+              url: sourceUrl,
+              excerpt,
+              retrievedAt: new Date().toISOString(),
+            },
+          ];
+      }
+    } catch {
+      /* Try the general source below. */
+    }
+  }
   try {
     for (const query of queries) {
       url.searchParams.set("gsrsearch", query);

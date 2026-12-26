@@ -140,11 +140,12 @@ export async function advance(
     return withWorkspace(pool, workspace, async (c) => {
       const row = (
         await c.query(
-          "SELECT state,caption,container_id,connection_id,connection_revision,expires_at<=now() AS expired,created_at<now()-interval '2 minutes' AS stale,created_at<now()-interval '6 minutes' AS overdue FROM newbert.social_reels WHERE id=$1 FOR UPDATE",
+          "SELECT state,caption,container_id,connection_id,connection_revision,expires_at<=now() AS expired,expires_at>now()+interval '20 minutes' AS early,expires_at<now()+interval '18 minutes' AS stale,expires_at<now()+interval '14 minutes' AS overdue FROM newbert.social_reels WHERE id=$1 FOR UPDATE",
           [id],
         )
       ).rows[0];
-      if (!row) return;
+      // Dispatch only inside the delivery window, including calls outside the timer.
+      if (!row || row.early) return;
       if (row.state === "publishing") {
         if (row.stale)
           await c.query(
@@ -253,7 +254,7 @@ export function startDeliveryLoop(
     busy = true;
     try {
       const jobs = await reader.query(
-        "SELECT id,workspace_id FROM newbert.social_reels ORDER BY created_at LIMIT 10",
+        "SELECT id,workspace_id FROM newbert.social_reels WHERE expires_at<=now()+interval '20 minutes' ORDER BY expires_at LIMIT 10",
       );
       for (const r of jobs.rows)
         await advance(api, r.workspace_id, r.id, cfg, secret).catch(() =>
