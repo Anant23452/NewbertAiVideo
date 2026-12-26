@@ -19,15 +19,13 @@ export function identityOptions(pool: pg.Pool, config: AuthConfig, mail: AuthMai
     // Propagate unexpected faults to Fastify's sanitized error boundary instead
     // of better-call's fallback console logger (which can print DB row details).
     onAPIError: { throw: true },
-    emailAndPassword: { enabled: true, requireEmailVerification: true, autoSignIn: false, minPasswordLength: 12, maxPasswordLength: 128,
+    emailAndPassword: { enabled: true, requireEmailVerification: false, autoSignIn: true, minPasswordLength: 12, maxPasswordLength: 128,
       resetPasswordTokenExpiresIn: 3600, revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => mail({ kind: 'password_reset', to: user.email, url }) },
-    emailVerification: { sendOnSignUp: true, sendOnSignIn: false, autoSignInAfterVerification: false, expiresIn: 3600,
-      sendVerificationEmail: async ({ user, url }) => mail({ kind: 'verification', to: user.email, url }) },
     user: { changeEmail: { enabled: false }, deleteUser: { enabled: false } },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24, freshAge: 60 * 15, cookieCache: { enabled: false }, deferSessionRefresh: true },
     rateLimit: { enabled: true, storage: 'database', window: 60, max: 60,
-      customRules: { '/sign-in/email': { window: 60, max: authLimit }, '/sign-up/email': { window: 60, max: authLimit }, '/request-password-reset': { window: 60, max: authLimit }, '/send-verification-email': { window: 60, max: authLimit } } },
+      customRules: { '/sign-in/email': { window: 60, max: authLimit }, '/sign-up/email': { window: 60, max: authLimit }, '/request-password-reset': { window: 60, max: authLimit } } },
     advanced: { useSecureCookies: new URL(config.baseUrl).protocol === 'https:',
       cookies: { session_token: { name: 'newbert_session', attributes: { httpOnly: true, sameSite: 'lax', path: '/', secure: new URL(config.baseUrl).protocol === 'https:' } } },
       defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', path: '/' }, ipAddress: { ipAddressHeaders: ['x-real-ip'] } },

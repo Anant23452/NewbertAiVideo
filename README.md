@@ -32,10 +32,9 @@ npm run dev
 
 The launcher prepares the local database and starts the web app, API, and worker. Open [localhost on port 3001](http://127.0.0.1:3001/). The API listens on port 3100.
 
-Local verification and recovery emails are saved on disk. After requesting a link, run the corresponding command in a second terminal with your own email address.
+Signup opens your workspace immediately. For local password recovery, request a reset link and run this command in a second terminal with your email address.
 
 ```powershell
-npm run auth:mail -- you@example.com --open
 npm run auth:mail -- you@example.com --reset --open
 ```
 

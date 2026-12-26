@@ -1,4 +1,5 @@
-import Auth from "../../components/auth";
+import { redirect } from "next/navigation";
+
 export default function Page() {
-  return <Auth mode="verify-email" />;
+  redirect("/sign-in");
 }

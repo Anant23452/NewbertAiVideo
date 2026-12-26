@@ -109,12 +109,8 @@ export async function platform(
   async function user() {
     const email = randomUUID() + "@example.test",
       password = "test-platform-password-2026";
-    let r = await call("/api/auth/sign-up/email", "POST", { email, password });
+    const r = await call("/api/auth/sign-up/email", "POST", { email, password });
     if (r.statusCode !== 200) throw new Error(r.body);
-    const m = mail.findLast((m) => m.to === email)!;
-    const u = new URL(m.url);
-    await call(u.pathname + u.search);
-    r = await call("/api/auth/sign-in/email", "POST", { email, password });
     const sc = r.headers["set-cookie"];
     const cookie = (Array.isArray(sc) ? sc : [sc || ""])
       .map((v) => v.split(";")[0])

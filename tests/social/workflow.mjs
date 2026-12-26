@@ -209,13 +209,7 @@ try {
       password,
     });
     assert.equal(r.statusCode, 200);
-    const link = new URL(mail.findLast((m) => m.to === email).url);
-    await call(link.pathname + link.search);
-    const sign = await call("/api/auth/sign-in/email", "POST", {
-      email,
-      password,
-    });
-    const cookie = sign.cookies.map((x) => x.name + "=" + x.value).join("; ");
+    const cookie = r.cookies.map((x) => x.name + "=" + x.value).join("; ");
     const me = (
       await call("/api/v1/me", "GET", undefined, { cookie, csrf: "" })
     ).json();
@@ -224,7 +218,7 @@ try {
   const a = await user(),
     b = await user(),
     base = "/api/v1/social";
-  ok(a.ws !== b.ws, "two verified users get separate workspaces");
+  ok(a.ws !== b.ws, "two users get separate workspaces");
   const get = async (u = a) => (await call(base, "GET", undefined, u)).json();
   ok(
     (await call(base)).statusCode === 401,

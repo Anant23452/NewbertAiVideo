@@ -44,17 +44,17 @@ async function call(path:string,method='GET',body?:unknown,cookie?:string,header
   return app.inject({method:method as 'GET'|'POST'|'PATCH',url:path,headers:{origin,...(body!==undefined?{'content-type':'application/json'}:{}),...(cookie?{cookie}:{}),...headers},...(body!==undefined?{payload:body as Record<string,unknown>}:{})});
 }
 function cookieOf(response:Awaited<ReturnType<typeof call>>){const values=response.headers['set-cookie'];return (Array.isArray(values)?values:values?[values]:[]).map(s=>s.split(';')[0]).join('; ');}
-async function register(email:string,verify=true){
+async function register(email:string){
   const response=await call('/api/auth/sign-up/email','POST',{email,password});assert.equal(response.statusCode,200,response.body);
-  if(verify){const message=mail.findLast(m=>m.to===email&&m.kind==='verification');assert.ok(message);const url=new URL(message.url);const v=await call(url.pathname+url.search);assert.ok([200,302].includes(v.statusCode),v.body);}
+  assert.ok(!mail.some(m=>m.to===email&&m.kind==='verification'));
   return response;
 }
 async function login(email:string,value=password){return call('/api/auth/sign-in/email','POST',{email,password:value});}
-async function verifiedSession(email:string){await register(email);const response=await login(email);assert.equal(response.statusCode,200,response.body);return cookieOf(response);}
+async function memberSession(email:string){return cookieOf(await register(email));}
 
 test('hosted identity rejects preserved local test accounts and sessions without deleting local access',async()=>{
-  const email='local-only@example.test', cookie=await verifiedSession(email);
-  const realCookie=await verifiedSession('hosted-check@example.com');
+  const email='local-only@example.test', cookie=await memberSession(email);
+  const realCookie=await memberSession('hosted-check@example.com');
   config.production=true;
   try {
     assert.equal((await login(email)).json().code,'LOCAL_ACCOUNT_ONLY');
@@ -68,11 +68,9 @@ test('hosted identity rejects preserved local test accounts and sessions without
   assert.equal((await login(email)).statusCode,200);
 });
 
-test('registration requires verification and atomically creates one private workspace',async()=>{
-  const email='first@example.test';const signup=await register(email,false);assert.equal(signup.json().token,undefined);
-  const blocked=await login(email);assert.equal(blocked.statusCode,403);
-  const message=mail.find(m=>m.to===email);assert.ok(message);const url=new URL(message.url);
-  assert.ok([200,302].includes((await call(url.pathname+url.search)).statusCode));
+test('registration signs in immediately and atomically creates one private workspace',async()=>{
+  const email='first@example.test';const signup=await register(email);assert.equal(signup.json().token,undefined);
+  assert.equal((await call('/api/v1/me','GET',undefined,cookieOf(signup))).statusCode,200);
   const signed=await login(email);assert.equal(signed.statusCode,200,signed.body);assert.equal(signed.json().token,undefined);
   const raw=signed.headers['set-cookie'];const cookies=Array.isArray(raw)?raw.join(';'):raw||'';assert.match(cookies,/HttpOnly/i);assert.match(cookies,/SameSite=Lax/i);
   const me=await call('/api/v1/me','GET',undefined,cookieOf(signed));assert.equal(me.statusCode,200,me.body);assert.match(me.json().csrfToken,/^[a-f0-9]{64}$/);
@@ -80,12 +78,12 @@ test('registration requires verification and atomically creates one private work
   const binding=await owner.query('SELECT * FROM newbert_auth.workspace_binding WHERE app_user_id=$1',[id]);assert.equal(binding.rowCount,1);assert.equal(binding.rows[0].workspace_id,workspace);
   assert.equal((await owner.query('SELECT * FROM newbert.workspaces WHERE user_id=$1',[id])).rowCount,1);
   const session=await call('/api/auth/get-session','GET',undefined,cookieOf(signed));assert.equal(session.statusCode,200);assert.equal(session.json().session.token,undefined);
-  results.push('Verified sign-in, HttpOnly/Lax cookie, sanitized responses and atomic one-user/one-workspace binding');
+  results.push('Immediate sign-in, HttpOnly/Lax cookie, sanitized responses and atomic one-user/one-workspace binding');
 });
 
 test('duplicate and concurrent signup cannot allocate duplicate workspaces',async()=>{
   const original=(await owner.query('SELECT count(*)::int AS n FROM newbert.workspaces')).rows[0].n;
-  const dup=await call('/api/auth/sign-up/email','POST',{email:'first@example.test',password});assert.equal(dup.statusCode,200,dup.body);
+  const dup=await call('/api/auth/sign-up/email','POST',{email:'first@example.test',password});assert.equal(dup.statusCode,422,dup.body);
   assert.equal((await owner.query('SELECT count(*)::int AS n FROM newbert.workspaces')).rows[0].n,original);
   const responses=await Promise.all([call('/api/auth/sign-up/email','POST',{email:'race@example.test',password}),call('/api/auth/sign-up/email','POST',{email:'race@example.test',password})]);
   assert.ok(responses.some(r=>r.statusCode===200));
@@ -108,7 +106,7 @@ test('a failed credential insert rolls back user, binding and workspace together
 });
 
 test('workspace reads resolve from the session; updates require CSRF and optimistic concurrency',async()=>{
-  const one=await verifiedSession('one@example.test'),two=await verifiedSession('two@example.test');
+  const one=await memberSession('one@example.test'),two=await memberSession('two@example.test');
   const first=await call('/api/v1/me','GET',undefined,one),second=await call('/api/v1/me','GET',undefined,two);
   assert.notEqual(first.json().workspace.id,second.json().workspace.id);
   assert.equal((await call('/api/v1/me')).statusCode,401);
@@ -129,7 +127,7 @@ test('workspace reads resolve from the session; updates require CSRF and optimis
 });
 
 test('sign-out and revoke-all require session CSRF and invalidate server-side sessions',async()=>{
-  const cookie=await verifiedSession('logout@example.test');const me=await call('/api/v1/me','GET',undefined,cookie);
+  const cookie=await memberSession('logout@example.test');const me=await call('/api/v1/me','GET',undefined,cookie);
   assert.equal((await call('/api/auth/sign-out','POST',{},cookie)).statusCode,403);
   assert.equal((await call('/api/auth/sign-out','POST',{},cookie,{'x-csrf-token':me.json().csrfToken,origin:'https://evil.example'})).statusCode,403);
   const out=await call('/api/auth/sign-out','POST',{},cookie,{'x-csrf-token':me.json().csrfToken});assert.equal(out.statusCode,200,out.body);
@@ -142,7 +140,7 @@ test('sign-out and revoke-all require session CSRF and invalidate server-side se
 });
 
 test('password recovery is non-enumerating, rejects weak/reused tokens and revokes old sessions',async()=>{
-  const email='reset@example.test';const cookie=await verifiedSession(email);
+  const email='reset@example.test';const cookie=await memberSession(email);
   const request=await call('/api/auth/request-password-reset','POST',{email,redirectTo:origin+'/reset-password'});assert.equal(request.statusCode,200,request.body);
   const absent=await call('/api/auth/request-password-reset','POST',{email:'absent@example.test',redirectTo:origin+'/reset-password'});assert.equal(absent.statusCode,request.statusCode);assert.deepEqual(absent.json(),request.json());
   const message=mail.findLast(m=>m.to===email&&m.kind==='password_reset');assert.ok(message);
@@ -156,7 +154,7 @@ test('password recovery is non-enumerating, rejects weak/reused tokens and revok
 });
 
 test('session refresh is read-only on GET and requires CSRF on POST',async()=>{
-  const email='refresh@example.test',cookie=await verifiedSession(email);
+  const email='refresh@example.test',cookie=await memberSession(email);
   await owner.query('UPDATE newbert_auth.session SET "expiresAt"=now()+interval \'1 hour\',"updatedAt"=now()-interval \'2 days\' WHERE "userId"=(SELECT id FROM newbert_auth."user" WHERE email=$1)',[email]);
   const before=(await owner.query('SELECT "expiresAt" FROM newbert_auth.session WHERE "userId"=(SELECT id FROM newbert_auth."user" WHERE email=$1)',[email])).rows[0].expiresAt;
   const get=await call('/api/auth/get-session','GET',undefined,cookie);assert.equal(get.statusCode,200,get.body);assert.equal(get.json().needsRefresh,true);
@@ -169,12 +167,12 @@ test('session refresh is read-only on GET and requires CSRF on POST',async()=>{
 });
 
 test('expired sessions, disabled accounts and tampered verification links cannot gain access',async()=>{
-  const cookie=await verifiedSession('disabled@example.test');const me=await call('/api/v1/me','GET',undefined,cookie);
+  const cookie=await memberSession('disabled@example.test');const me=await call('/api/v1/me','GET',undefined,cookie);
   await owner.query('UPDATE newbert.app_users SET status=$1 WHERE id=$2',['disabled',me.json().user.id]);
   assert.equal((await call('/api/v1/me','GET',undefined,cookie)).statusCode,403);
   assert.notEqual((await login('disabled@example.test')).statusCode,200);
   const allowedLogout=await call('/api/auth/sign-out','POST',{},cookie,{'x-csrf-token':me.json().csrfToken});assert.equal(allowedLogout.statusCode,200,allowedLogout.body);
-  const expired=await verifiedSession('expired@example.test');
+  const expired=await memberSession('expired@example.test');
   await owner.query('UPDATE newbert_auth.session SET "expiresAt"=now()-interval \'1 minute\' WHERE "userId"=(SELECT id FROM newbert_auth."user" WHERE email=$1)',['expired@example.test']);
   assert.equal((await call('/api/v1/me','GET',undefined,expired)).statusCode,401);
   const invalid=await call('/api/auth/verify-email?token=invalid');assert.ok(invalid.statusCode>=400||invalid.statusCode===302);
@@ -182,7 +180,7 @@ test('expired sessions, disabled accounts and tampered verification links cannot
 });
 
 test('password changes require the current password and revoke other sessions',async()=>{
-  const email='change@example.test',a=await verifiedSession(email),b=cookieOf(await login(email));
+  const email='change@example.test',a=await memberSession(email),b=cookieOf(await login(email));
   const me=await call('/api/v1/me','GET',undefined,a);const csrf=me.json().csrfToken;
   assert.ok((await call('/api/auth/change-password','POST',{currentPassword:'incorrect-password',newPassword:password+'-changed'},a,{'x-csrf-token':csrf})).statusCode>=400);
   const response=await call('/api/auth/change-password','POST',{currentPassword:password,newPassword:password+'-changed',revokeOtherSessions:false},a,{'x-csrf-token':csrf});assert.equal(response.statusCode,200,response.body);
@@ -191,19 +189,16 @@ test('password changes require the current password and revoke other sessions',a
   results.push('Current-password validation and mandatory other-session revocation on password changes');
 });
 
-test('expired reset links and tampered verification tokens remain unusable',async()=>{
-  const email='expired-reset@example.test';await verifiedSession(email);
+test('expired reset links and retired verification endpoints remain unusable',async()=>{
+  const email='expired-reset@example.test';await memberSession(email);
   await call('/api/auth/request-password-reset','POST',{email,redirectTo:origin+'/reset-password'});
   const message=mail.findLast(m=>m.to===email&&m.kind==='password_reset');assert.ok(message);const url=new URL(message.url);const token=url.searchParams.get('token')||url.pathname.split('/').pop();
   await owner.query('UPDATE newbert_auth.verification SET "expiresAt"=now()-interval \'1 minute\'');
   assert.ok((await call('/api/auth/reset-password','POST',{token,newPassword:password+'-new'})).statusCode>=400);
   assert.equal((await login(email)).statusCode,200);
-  await register('tampered@example.test',false);
-  const verify=mail.findLast(m=>m.to==='tampered@example.test'&&m.kind==='verification');assert.ok(verify);const tampered=new URL(verify.url);tampered.searchParams.set('token',tampered.searchParams.get('token')+'broken');
-  await call(tampered.pathname+tampered.search);
-  assert.equal((await owner.query('SELECT "emailVerified" FROM newbert_auth."user" WHERE email=$1',['tampered@example.test'])).rows[0].emailVerified,false);
-  assert.equal((await login('tampered@example.test')).statusCode,403);
-  results.push('Expired reset tokens and tampered verification links cannot change credentials or verification');
+  assert.equal((await call('/api/auth/send-verification-email','POST',{email})).statusCode,404);
+  assert.equal((await call('/api/auth/verify-email?token=old')).statusCode,404);
+  results.push('Expired reset tokens and retired verification endpoints are rejected');
 });
 
 test('untrusted origins, redirects and malformed requests fail without leaking secrets',async()=>{
@@ -227,7 +222,7 @@ test('default auth rate limiting is persisted and returns a bounded retry respon
 });
 
 test('CSRF tokens cannot cross sessions and ownership fields cannot change workspace access',async()=>{
-  const a=await verifiedSession('qa-session-a@example.test'),b=await verifiedSession('qa-session-b@example.test');
+  const a=await memberSession('qa-session-a@example.test'),b=await memberSession('qa-session-b@example.test');
   const one=await call('/api/v1/me','GET',undefined,a),two=await call('/api/v1/me','GET',undefined,b);
   const headers={'if-match':String(two.headers.etag),'x-csrf-token':one.json().csrfToken};
   assert.equal((await call('/api/v1/workspace','PATCH',{timezone:'UTC'},b,headers)).statusCode,403);
@@ -242,12 +237,13 @@ test('CSRF tokens cannot cross sessions and ownership fields cannot change works
   results.push('Independent QA: cross-session CSRF replay and workspace ownership/revision injection rejected');
 });
 
-test('forged proxy headers cannot change trusted verification URLs or bypass sign-in throttling',async()=>{
+test('forged proxy headers cannot change trusted reset URLs or bypass sign-in throttling',async()=>{
   const email='qa-host@example.test';
   const spoof={host:'evil.example',forwarded:'for=198.51.100.42;host=evil.example;proto=https','x-forwarded-host':'evil.example','x-forwarded-proto':'https','x-real-ip':'198.51.100.42'};
   const signup=await call('/api/auth/sign-up/email','POST',{email,password},undefined,spoof);
   assert.equal(signup.statusCode,200,signup.body);
-  const message=mail.findLast(m=>m.to===email&&m.kind==='verification');assert.ok(message);
+  await call('/api/auth/request-password-reset','POST',{email,redirectTo:origin+'/reset-password'},undefined,spoof);
+  const message=mail.findLast(m=>m.to===email&&m.kind==='password_reset');assert.ok(message);
   assert.equal(new URL(message.url).origin,origin);
   const service=createIdentityService(authPool,config,async()=>{});
   const limited=buildApi({database:runtime,identity:{service,config,pool:authPool}});

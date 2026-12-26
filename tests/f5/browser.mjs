@@ -52,22 +52,8 @@ try {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Confirm password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL("**/check-email?next=*");
-  const files = await fs.readdir(".local/auth-mailbox");
-  let link;
-  for (const file of files) {
-    const m = JSON.parse(
-      await fs.readFile(".local/auth-mailbox/" + file, "utf8"),
-    );
-    if (m.to === email && m.kind === "verification") {
-      link = m.url;
-      break;
-    }
-  }
-  assert(link);
-  await page.goto(link);
-  await login(page);
-  check("New account can sign in to connected studio");
+  await page.waitForURL(base + "/app");
+  check("Registration opens the studio directly");
   await page.goto(base + "/app/create");
   await page.getByRole("heading", { name: "Create a project" }).waitFor();
   await fit(page, "creation");

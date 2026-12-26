@@ -37,10 +37,8 @@ async function mailbox(kind) {
 }
 try {
   await page.goto(base + "/verify-email?success=true");
-  await page.getByRole("heading", { name: "Continue with your account." }).waitFor();
-  assert.equal(await page.getByText("Your email is verified.", { exact: true }).count(), 0);
-  await page.getByRole("link", { name: "Request another verification link" }).waitFor();
-  check("Direct verification visits do not claim verified status");
+  await page.waitForURL(base + "/sign-in");
+  check("Old verification pages redirect to sign-in");
   await page.goto(base);
   await page
     .getByRole("heading", { name: "Turn ideas into stunning videos." })
@@ -75,23 +73,11 @@ try {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Confirm password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL("**/check-email?next=*");
-  check("Registration uses live API");
-  await page.goto(await mailbox("verification"));
-  await page.waitForURL("**/verify-email?next=*");
-  await page
-    .getByRole("heading", { name: "Continue with your account." })
-    .waitFor();
-  check("Verification follows local email through same-origin proxy");
-  await page.getByRole("link", { name: "Continue to sign in" }).click();
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: false }).click();
   await page.waitForURL(base + "/app");
   await page
     .getByRole("heading", { name: "Your video studio" })
     .waitFor();
-  check("Verified sign-in opens private workspace");
+  check("Registration opens private workspace");
   assert(
     (await context.cookies()).some(
       (c) => c.httpOnly && c.name.includes("session"),
